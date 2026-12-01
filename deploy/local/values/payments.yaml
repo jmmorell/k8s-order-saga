@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/jmmorell/k8s-order-saga/payments
-  tag: "dev"
+  tag: "c07e0ca"
 
 secretEnv:
   - name: POSTGRES_PASSWORD

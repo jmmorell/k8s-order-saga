@@ -45,9 +45,25 @@ def inline_md(text: str) -> str:
     return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, out)
 
 
+def table(block: str) -> str:
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in block.split("\n")]
+    head, body = rows[0], [r for r in rows[2:]]  # rows[1] is the |---| separator
+    th = "".join("<th>{}</th>".format(inline_md(c)) for c in head)
+    trs = "".join("<tr>{}</tr>".format("".join("<td>{}</td>".format(inline_md(c)) for c in r)) for r in body)
+    return "<table><thead><tr>{}</tr></thead><tbody>{}</tbody></table>".format(th, trs)
+
+
 def paragraphs(text: str) -> list:
-    blocks = [b.strip() for b in re.split(r"\n\s*\n", text)]
-    return [inline_md(" ".join(b.split("\n"))) for b in blocks if b and b != "---"]
+    """Each block becomes an HTML fragment: a <table> for a Markdown table, else a <p>."""
+    out = []
+    for b in (b.strip() for b in re.split(r"\n\s*\n", text)):
+        if not b or b == "---":
+            continue
+        if all(line.lstrip().startswith("|") for line in b.split("\n")):
+            out.append(table(b))
+        else:
+            out.append("<p>{}</p>".format(inline_md(" ".join(b.split("\n")))))
+    return out
 
 
 def parse(md: str) -> list:

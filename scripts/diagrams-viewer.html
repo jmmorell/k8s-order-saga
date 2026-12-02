@@ -76,7 +76,9 @@
 
   #notes { border-top: 1px solid var(--border); background: var(--panel); padding: 10px 18px; max-height: 32vh; overflow-y: auto; font-size: 14px; }
   #notes p { margin: 6px 0; max-width: 90ch; }
-  #notes.collapsed p { display: none; }
+  #notes table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  #notes th, #notes td { border: 1px solid var(--border); padding: 3px 10px; text-align: left; }
+  #notes th { background: var(--code); }
   #notes summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 
   :fullscreen #stage, #stage:fullscreen { background: var(--canvas); }
@@ -228,7 +230,7 @@ function show(i) {
   document.title = `${d.num}. ${d.title.replace(/`/g, "")} · Cluster diagrams`;
   document.querySelectorAll("#list button").forEach((b, j) => b.setAttribute("aria-current", String(j === current)));
   $("mobile-select").value = String(current);
-  $("notes-body").innerHTML = [...d.before, ...d.after].map((p) => `<p>${p}</p>`).join("");
+  $("notes-body").innerHTML = [...d.before, ...d.after].join("");
   $("source-file").textContent = `docs/diagrams/${d.file}`;
   $("source-text").textContent = d.source;
   if (location.hash !== `#${d.num}`) history.replaceState(null, "", `#${d.num}`);

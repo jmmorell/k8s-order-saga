@@ -76,7 +76,9 @@
 
   #notes { border-top: 1px solid var(--border); background: var(--panel); padding: 10px 18px; max-height: 32vh; overflow-y: auto; font-size: 14px; }
   #notes p { margin: 6px 0; max-width: 90ch; }
-  #notes.collapsed p { display: none; }
+  #notes table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  #notes th, #notes td { border: 1px solid var(--border); padding: 3px 10px; text-align: left; }
+  #notes th { background: var(--code); }
   #notes summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 
   :fullscreen #stage, #stage:fullscreen { background: var(--canvas); }
@@ -147,10 +149,12 @@ const DIAGRAMS = [
   "titleHtml": "Cluster overview",
   "file": "01-cluster-overview.mmd",
   "before": [
-   "One kind cluster, three nodes (Docker containers in OrbStack), and the namespaces with what lives in each. Pods are scheduled on either worker; the node is not fixed."
+   "<p>One kind cluster, <code>order-saga<\/code>, with three nodes (Docker containers in OrbStack), and the namespaces with what lives in each. Pods are scheduled on either worker; the node is not fixed.<\/p>"
   ],
-  "after": [],
-  "source": "flowchart TB\n    subgraph mac[\"Mac (OrbStack)\"]\n        subgraph kind[\"kind cluster: order-saga\"]\n            direction TB\n            subgraph nodes[\"Nodes\"]\n                cp[\"order-saga-control-plane<br/>API server, etcd, scheduler,<br/>controller manager\"]\n                w1[\"order-saga-worker\"]\n                w2[\"order-saga-worker2\"]\n            end\n\n            subgraph shop[\"ns shop · PSA restricted · deny in+out\"]\n                orders[\"orders ×2\"]\n                inventory[\"inventory\"]\n                payments[\"payments\"]\n                notifications[\"notifications\"]\n                loadgen[\"loadgen\"]\n                gw[\"Gateway shop + HTTPRoute orders\"]\n            end\n\n            subgraph platform[\"ns platform · PSA restricted · deny in+out\"]\n                nats[(\"NATS JetStream\")]\n                pg[(\"Postgres<br/>orders · inventory · payments\")]\n                mailpit[\"Mailpit\"]\n            end\n\n            subgraph obs[\"ns observability · PSA baseline · deny in\"]\n                otel[\"OTel Collector\"]\n                prom[\"Prometheus\"]\n                am[\"Alertmanager\"]\n                grafana[\"Grafana\"]\n                tempo[(\"Tempo\")]\n                loki[(\"Loki\")]\n                ksm[\"kube-state-metrics\"]\n                op[\"Prometheus Operator\"]\n            end\n\n            subgraph argocd[\"ns argocd · PSA baseline · deny in\"]\n                argo[\"Argo CD<br/>server, repo-server,<br/>application-controller\"]\n            end\n\n            subgraph egs[\"ns envoy-gateway-system · PSA baseline\"]\n                eg[\"envoy-gateway controller\"]\n                envoy[\"Envoy proxy · NodePort 30080\"]\n            end\n\n            subgraph ks[\"ns kube-system\"]\n                dns[\"CoreDNS\"]\n                kindnet[\"kindnet (CNI)\"]\n                kp[\"kube-proxy\"]\n                ms[\"metrics-server\"]\n            end\n        end\n    end\n"
+  "after": [
+   "<table><thead><tr><th>Namespace<\/th><th>Pod Security<\/th><th>Network<\/th><\/tr><\/thead><tbody><tr><td><code>shop<\/code><\/td><td><code>restricted<\/code><\/td><td>default-deny in and out<\/td><\/tr><tr><td><code>platform<\/code><\/td><td><code>restricted<\/code><\/td><td>default-deny in and out<\/td><\/tr><tr><td><code>observability<\/code><\/td><td><code>baseline<\/code><\/td><td>default-deny in<\/td><\/tr><tr><td><code>argocd<\/code><\/td><td><code>baseline<\/code><\/td><td>default-deny in<\/td><\/tr><tr><td><code>envoy-gateway-system<\/code><\/td><td><code>baseline<\/code><\/td><td>open<\/td><\/tr><tr><td><code>kube-system<\/code><\/td><td>not set<\/td><td>open<\/td><\/tr><\/tbody><\/table>"
+  ],
+  "source": "flowchart TB\n    subgraph nodes[\"Nodes\"]\n        direction LR\n        cp[\"order-saga-control-plane<br/>API server, etcd, scheduler,<br/>controller manager\"]\n        w1[\"order-saga-worker\"]\n        w2[\"order-saga-worker2\"]\n        cp ~~~ w1 ~~~ w2\n    end\n\n    subgraph shop[\"shop\"]\n        orders[\"orders ×2\"]\n        inventory[\"inventory\"]\n        payments[\"payments\"]\n        notifications[\"notifications\"]\n        loadgen[\"loadgen\"]\n        gw[\"Gateway shop<br/>HTTPRoute orders\"]\n        orders ~~~ notifications\n        inventory ~~~ loadgen\n        payments ~~~ gw\n    end\n\n    subgraph platform[\"platform\"]\n        nats[(\"NATS JetStream\")]\n        pg[(\"Postgres<br/>orders · inventory · payments\")]\n        mailpit[\"Mailpit\"]\n    end\n\n    subgraph obs[\"observability\"]\n        otel[\"OTel Collector\"]\n        prom[\"Prometheus\"]\n        am[\"Alertmanager\"]\n        grafana[\"Grafana\"]\n        tempo[(\"Tempo\")]\n        loki[(\"Loki\")]\n        ksm[\"kube-state-metrics\"]\n        op[\"Prometheus Operator\"]\n        otel ~~~ tempo\n        prom ~~~ loki\n        am ~~~ ksm\n        grafana ~~~ op\n    end\n\n    subgraph argocd[\"argocd\"]\n        argo[\"Argo CD<br/>server, repo-server,<br/>application-controller\"]\n    end\n\n    subgraph egs[\"envoy-gateway-system\"]\n        eg[\"envoy-gateway controller\"]\n        envoy[\"Envoy proxy<br/>NodePort 30080\"]\n        eg ~~~ envoy\n    end\n\n    subgraph ks[\"kube-system\"]\n        dns[\"CoreDNS\"]\n        kindnet[\"kindnet (CNI)\"]\n        kp[\"kube-proxy\"]\n        ms[\"metrics-server\"]\n        dns ~~~ kp\n        kindnet ~~~ ms\n    end\n\n    %% Invisible links: they only lay the namespaces out in two columns.\n    nodes ~~~ shop\n    nodes ~~~ platform\n    shop ~~~ obs\n    platform ~~~ argocd\n    obs ~~~ egs\n    argocd ~~~ ks\n"
  },
  {
   "num": 2,
@@ -158,7 +162,7 @@ const DIAGRAMS = [
   "titleHtml": "The way in: from the Mac to <code>orders<\/code>",
   "file": "02-the-way-in-from-the-mac-to-orders.mmd",
   "before": [
-   "Only <code>/orders<\/code> is routed. Grafana, Prometheus, Alertmanager, Argo CD and Mailpit are reached with <code>kubectl port-forward<\/code> (<code>make grafana<\/code>, <code>make prom<\/code>, <code>make alerts<\/code>, <code>make argocd<\/code>), which goes through the API server and kubelet rather than the Gateway."
+   "<p>Only <code>/orders<\/code> is routed. Grafana, Prometheus, Alertmanager, Argo CD and Mailpit are reached with <code>kubectl port-forward<\/code> (<code>make grafana<\/code>, <code>make prom<\/code>, <code>make alerts<\/code>, <code>make argocd<\/code>), which goes through the API server and kubelet rather than the Gateway.<\/p>"
   ],
   "after": [],
   "source": "flowchart LR\n    user[\"curl / browser<br/>on the Mac\"] -->|\"127.0.0.1:8080\"| map[\"kind port mapping\"]\n    map -->|\"node port 30080\"| envoy[\"Envoy proxy<br/>ns envoy-gateway-system\"]\n    envoy -->|\"Gateway shop :80<br/>HTTPRoute PathPrefix /orders\"| svc[\"Service orders:8080<br/>ns shop\"]\n    svc --> o1[\"orders pod\"]\n    svc --> o2[\"orders pod\"]\n    eg[\"envoy-gateway controller\"] -.->|\"programs from<br/>GatewayClass eg, Gateway, HTTPRoute, EnvoyProxy\"| envoy\n    loadgen[\"loadgen\"] -->|\"orders:8080<br/>inside the cluster\"| svc\n"
@@ -169,10 +173,10 @@ const DIAGRAMS = [
   "titleHtml": "Saga: the order flow",
   "file": "03-saga-the-order-flow.mmd",
   "before": [
-   "Choreography over NATS: no service calls another; each reacts to events. The three outcomes, with the compensation when the payment fails."
+   "<p>Choreography over NATS: no service calls another; each reacts to events. The three outcomes, with the compensation when the payment fails.<\/p>"
   ],
   "after": [
-   "Delivery is at-least-once and every handler is idempotent: on a redelivery it republishes the outcome it stored the first time, and the deterministic event ID (<code>Nats-Msg-Id<\/code>) lets JetStream drop the duplicate (<a href=\"../adr/0003-at-least-once-idempotency-no-outbox.md\">ADR 0003<\/a>)."
+   "<p>Delivery is at-least-once and every handler is idempotent: on a redelivery it republishes the outcome it stored the first time, and the deterministic event ID (<code>Nats-Msg-Id<\/code>) lets JetStream drop the duplicate (<a href=\"../adr/0003-at-least-once-idempotency-no-outbox.md\">ADR 0003<\/a>).<\/p>"
   ],
   "source": "sequenceDiagram\n    autonumber\n    actor C as Client\n    participant O as orders\n    participant N as NATS JetStream\n    participant I as inventory\n    participant P as payments\n    participant NT as notifications\n    participant M as Mailpit\n\n    C->>O: POST /orders\n    O->>O: insert order PENDING\n    O->>N: orders.created\n    O-->>C: 202 Accepted, order id\n    N->>I: orders.created\n\n    alt stock available\n        I->>I: reserve stock\n        I->>N: inventory.reserved\n        N->>P: inventory.reserved\n        alt charge accepted\n            P->>N: payments.succeeded\n            N->>O: payments.succeeded\n            O->>O: PENDING to CONFIRMED\n            O->>N: orders.confirmed\n        else charge declined\n            P->>N: payments.failed\n            par close the order\n                N->>O: payments.failed\n                O->>O: PENDING to CANCELLED\n                O->>N: orders.cancelled\n            and compensate\n                N->>I: payments.failed\n                I->>I: release stock\n                I->>N: inventory.released\n            end\n        end\n    else out of stock\n        I->>N: inventory.rejected\n        N->>O: inventory.rejected\n        O->>O: PENDING to CANCELLED\n        O->>N: orders.cancelled\n    end\n\n    N->>NT: orders.confirmed or orders.cancelled\n    NT->>M: email to the customer (SMTP 1025)\n"
  },
@@ -182,10 +186,10 @@ const DIAGRAMS = [
   "titleHtml": "Event topology: streams and consumers",
   "file": "04-event-topology-streams-and-consumers.mmd",
   "before": [
-   "Who publishes each subject, which stream stores it, and which durable consumer reads it. A message that fails 5 deliveries, or fails permanently, is copied to <code>dlq.&lt;durable&gt;.&lt;subject&gt;<\/code> in the <code>DLQ<\/code> stream."
+   "<p>Who publishes each subject, which stream stores it, and which durable consumer reads it. A message that fails 5 deliveries, or fails permanently, is copied to <code>dlq.&lt;durable&gt;.&lt;subject&gt;<\/code> in the <code>DLQ<\/code> stream.<\/p>"
   ],
   "after": [
-   "<code>inventory.released<\/code> has no consumer: it is the record that the compensation happened, visible in traces and in the INVENTORY stream."
+   "<p><code>inventory.released<\/code> has no consumer: it is the record that the compensation happened, visible in traces and in the INVENTORY stream.<\/p>"
   ],
   "source": "flowchart LR\n    subgraph pubs[\"Publishers\"]\n        po[\"orders\"]\n        pi[\"inventory\"]\n        pp[\"payments\"]\n    end\n\n    subgraph js[\"NATS JetStream streams\"]\n        ORDERS[(\"ORDERS<br/>orders.*\")]\n        INVENTORY[(\"INVENTORY<br/>inventory.*\")]\n        PAYMENTS[(\"PAYMENTS<br/>payments.*\")]\n        DLQ[(\"DLQ<br/>dlq.&gt;\")]\n    end\n\n    subgraph cons[\"Durable consumers\"]\n        ci[\"inventory\"]\n        cp[\"payments\"]\n        co[\"orders\"]\n        cn[\"notifications\"]\n    end\n\n    po -->|\"orders.created<br/>orders.confirmed<br/>orders.cancelled\"| ORDERS\n    pi -->|\"inventory.reserved<br/>inventory.rejected<br/>inventory.released\"| INVENTORY\n    pp -->|\"payments.succeeded<br/>payments.failed\"| PAYMENTS\n\n    ORDERS -->|\"orders.created\"| ci\n    ORDERS -->|\"orders.confirmed<br/>orders.cancelled\"| cn\n    INVENTORY -->|\"inventory.reserved\"| cp\n    INVENTORY -->|\"inventory.rejected\"| co\n    PAYMENTS -->|\"payments.succeeded<br/>payments.failed\"| co\n    PAYMENTS -->|\"payments.failed\"| ci\n\n    cons -.->|\"after 5 failures<br/>or a permanent error\"| DLQ\n"
  },
@@ -195,7 +199,7 @@ const DIAGRAMS = [
   "titleHtml": "Order states",
   "file": "05-order-states.mmd",
   "before": [
-   "An order leaves <code>PENDING<\/code> exactly once. The <code>OrdersStuckPending<\/code> alert fires when orders stay <code>PENDING<\/code> for more than two minutes, the gap that the missing outbox leaves open."
+   "<p>An order leaves <code>PENDING<\/code> exactly once. The <code>OrdersStuckPending<\/code> alert fires when orders stay <code>PENDING<\/code> for more than two minutes, the gap that the missing outbox leaves open.<\/p>"
   ],
   "after": [],
   "source": "stateDiagram-v2\n    [*] --> PENDING: POST /orders and orders.created published\n    PENDING --> CONFIRMED: payments.succeeded\n    PENDING --> CANCELLED: inventory.rejected\n    PENDING --> CANCELLED: payments.failed\n    CONFIRMED --> [*]\n    CANCELLED --> [*]\n"
@@ -206,10 +210,10 @@ const DIAGRAMS = [
   "titleHtml": "Runtime dependencies of the services",
   "file": "06-runtime-dependencies-of-the-services.mmd",
   "before": [
-   "What each service needs to start and work. Each service owns its own database in the shared Postgres (<a href=\"../adr/0004-database-per-service.md\">ADR 0004<\/a>); none reads another's."
+   "<p>What each service needs to start and work. Each service owns its own database in the shared Postgres (<a href=\"../adr/0004-database-per-service.md\">ADR 0004<\/a>); none reads another's.<\/p>"
   ],
   "after": [
-   "Schema migrations run at startup from each service's embedded <code>migrations/<\/code> directory, so a service starts only once its database is reachable."
+   "<p>Schema migrations run at startup from each service's embedded <code>migrations/<\/code> directory, so a service starts only once its database is reachable.<\/p>"
   ],
   "source": "flowchart LR\n    subgraph shop[\"ns shop\"]\n        orders\n        inventory\n        payments\n        notifications\n        loadgen\n    end\n\n    subgraph platform[\"ns platform\"]\n        nats[(\"NATS :4222\")]\n        subgraph pg[\"Postgres :5432\"]\n            dbo[(\"db orders\")]\n            dbi[(\"db inventory\")]\n            dbp[(\"db payments\")]\n        end\n        mailpit[\"Mailpit SMTP :1025\"]\n    end\n\n    otel[\"OTel Collector :4318<br/>ns observability\"]\n    secret[\"Secret postgres<br/>(created by local-up.sh)\"]\n\n    loadgen -->|\"HTTP\"| orders\n    orders --> dbo\n    inventory --> dbi\n    payments --> dbp\n    orders & inventory & payments & notifications --> nats\n    notifications --> mailpit\n    orders & inventory & payments & notifications & loadgen -->|\"OTLP/HTTP\"| otel\n    secret -.-> orders & inventory & payments\n"
  },
@@ -219,10 +223,10 @@ const DIAGRAMS = [
   "titleHtml": "Telemetry pipeline",
   "file": "07-telemetry-pipeline.mmd",
   "before": [
-   "Every service sends traces, metrics and logs over OTLP/HTTP to one Collector, which fans them out. Grafana reads all three stores and links a trace to its logs by <code>trace_id<\/code>."
+   "<p>Every service sends traces, metrics and logs over OTLP/HTTP to one Collector, which fans them out. Grafana reads all three stores and links a trace to its logs by <code>trace_id<\/code>.<\/p>"
   ],
   "after": [
-   "The trace context crosses NATS in the <code>traceparent<\/code> message header, so one trace covers the whole saga from <code>POST /orders<\/code> to the email (<a href=\"../adr/0008-observability-stack.md\">ADR 0008<\/a>)."
+   "<p>The trace context crosses NATS in the <code>traceparent<\/code> message header, so one trace covers the whole saga from <code>POST /orders<\/code> to the email (<a href=\"../adr/0008-observability-stack.md\">ADR 0008<\/a>).<\/p>"
   ],
   "source": "flowchart LR\n    svcs[\"Five Go services<br/>OTel SDK + otelslog\"] -->|\"OTLP/HTTP :4318<br/>traces, metrics, logs\"| otel[\"OTel Collector\"]\n\n    otel -->|\"traces<br/>OTLP/gRPC :4317\"| tempo[(\"Tempo\")]\n    otel -->|\"logs<br/>OTLP/HTTP :3100/otlp\"| loki[(\"Loki\")]\n    otel -->|\"metrics exposed on :8889\"| prom[(\"Prometheus\")]\n\n    natsx[\"NATS exporter :7777\"] -->|\"scraped\"| prom\n    kubelet[\"kubelet / cAdvisor\"] -->|\"scraped\"| prom\n    ksm[\"kube-state-metrics\"] -->|\"scraped\"| prom\n\n    rules[\"PrometheusRule saga<br/>alerts + SLO burn rates\"] -.-> prom\n    prom -->|\"firing alerts\"| am[\"Alertmanager\"]\n    am -->|\"team: saga → SMTP 1025\"| mailpit[\"Mailpit\"]\n    am -->|\"everything else\"| nullrcv[\"null receiver\"]\n\n    grafana[\"Grafana<br/>dashboard saga.json\"] --> prom\n    grafana --> tempo\n    grafana --> loki\n    tempo -.->|\"logs for this span<br/>by trace_id\"| loki\n"
  },
@@ -232,10 +236,10 @@ const DIAGRAMS = [
   "titleHtml": "Allowed traffic (NetworkPolicies)",
   "file": "08-allowed-traffic-networkpolicies.mmd",
   "before": [
-   "<code>shop<\/code> and <code>platform<\/code> deny everything in and out; these are the only flows allowed (<a href=\"../adr/0009-network-policies-and-pod-security.md\">ADR 0009<\/a>). DNS to CoreDNS on port 53 is allowed for every pod in both namespaces and is left out to keep the diagram readable. <code>observability<\/code> and <code>argocd<\/code> deny only ingress from outside their namespace."
+   "<p><code>shop<\/code> and <code>platform<\/code> deny everything in and out; these are the only flows allowed (<a href=\"../adr/0009-network-policies-and-pod-security.md\">ADR 0009<\/a>). DNS to CoreDNS on port 53 is allowed for every pod in both namespaces and is left out to keep the diagram readable. <code>observability<\/code> and <code>argocd<\/code> deny only ingress from outside their namespace.<\/p>"
   ],
   "after": [
-   "On kindnet, kubelet probes and <code>kubectl port-forward<\/code> bypass these policies; traffic from other nodes does not. <code>make policy-test<\/code> checks two allowed and five denied flows."
+   "<p>On kindnet, kubelet probes and <code>kubectl port-forward<\/code> bypass these policies; traffic from other nodes does not. <code>make policy-test<\/code> checks two allowed and five denied flows.<\/p>"
   ],
   "source": "flowchart LR\n    subgraph egs[\"envoy-gateway-system\"]\n        envoy[\"Envoy proxy\"]\n    end\n\n    subgraph shop[\"shop · default-deny\"]\n        orders\n        inventory\n        payments\n        notifications\n        loadgen\n    end\n\n    subgraph platform[\"platform · default-deny\"]\n        pg[(\"postgres\")]\n        nats[(\"nats\")]\n        natsx[\"nats exporter\"]\n        mailpit[\"mailpit\"]\n    end\n\n    subgraph obs[\"observability · deny ingress\"]\n        otel[\"otel-collector\"]\n        prom[\"Prometheus\"]\n        am[\"Alertmanager\"]\n        op[\"Prometheus Operator\"]\n    end\n\n    api[\"API server<br/>host network\"]\n\n    envoy -->|\"8080\"| orders\n    loadgen -->|\"8080\"| orders\n    orders & inventory & payments -->|\"5432\"| pg\n    orders & inventory & payments & notifications -->|\"4222\"| nats\n    notifications -->|\"1025\"| mailpit\n    shop -->|\"4318\"| otel\n    prom -->|\"7777\"| natsx\n    prom -->|\"8889\"| otel\n    am -->|\"1025\"| mailpit\n    api -->|\"10250 webhooks\"| op\n"
  },
@@ -245,10 +249,10 @@ const DIAGRAMS = [
   "titleHtml": "Bootstrap: what <code>make local-up<\/code> installs, in order",
   "file": "09-bootstrap-what-make-local-up-installs-in-order.mmd",
   "before": [
-   "<code>scripts/local-up.sh<\/code> installs the platform with Helm and <code>kubectl apply<\/code>, then hands the workload to Argo CD. The order matters: CRDs (Gateway API, Prometheus Operator, Argo CD) must exist before anything that uses them, and the namespaces must carry their Pod Security labels before any pod lands in them."
+   "<p><code>scripts/local-up.sh<\/code> installs the platform with Helm and <code>kubectl apply<\/code>, then hands the workload to Argo CD. The order matters: CRDs (Gateway API, Prometheus Operator, Argo CD) must exist before anything that uses them, and the namespaces must carry their Pod Security labels before any pod lands in them.<\/p>"
   ],
   "after": [
-   "<code>make local-reload<\/code> skips all of this: it rebuilds the <code>dev<\/code>-tagged images, loads them into kind and restarts their Deployments."
+   "<p><code>make local-reload<\/code> skips all of this: it rebuilds the <code>dev<\/code>-tagged images, loads them into kind and restarts their Deployments.<\/p>"
   ],
   "source": "flowchart TD\n    a[\"check_prereqs\"] --> b[\"create_cluster<br/>kind, 3 nodes\"]\n    b --> c[\"check_no_helm_workload<br/>fails on releases left from days 2-3\"]\n    c --> d[\"apply_namespaces<br/>Pod Security labels\"]\n    d --> e[\"ensure_secrets<br/>postgres, grafana\"]\n    e --> f[\"install_platform<br/>postgres, mailpit (kubectl)<br/>nats (Helm)\"]\n    f --> g[\"wait_platform\"]\n    g --> h[\"install_observability (Helm)<br/>metrics-server, kps, tempo,<br/>loki, otel-collector\"]\n    h --> i[\"install_gateway<br/>Envoy Gateway (Helm), Gateway API CRDs<br/>EnvoyProxy, GatewayClass,<br/>Gateway, HTTPRoute\"]\n    i --> j[\"build_and_load_images<br/>only services tagged dev\"]\n    j --> k[\"install_argocd (Helm)\"]\n    k --> l[\"apply_root_app<br/>revision = ARGOCD_REVISION, default main\"]\n    l --> m[\"wait_apps<br/>all Applications Synced + Healthy\"]\n\n    h -.->|\"provides CRDs:<br/>ServiceMonitor, PrometheusRule\"| ruleuse[\"saga-observability<br/>(synced by Argo CD)\"]\n    k -.->|\"provides CRD:<br/>Application\"| l\n"
  },
@@ -258,10 +262,10 @@ const DIAGRAMS = [
   "titleHtml": "GitOps: the Argo CD app-of-apps",
   "file": "10-gitops-the-argo-cd-app-of-apps.mmd",
   "before": [
-   "One <code>root<\/code> Application, applied by <code>local-up.sh<\/code>, renders the seven child Applications from <code>deploy/argocd/apps<\/code>. Every Application tracks the same repository and revision, syncs automatically, prunes and self-heals (<a href=\"../adr/0010-gitops-pull-model.md\">ADR 0010<\/a>)."
+   "<p>One <code>root<\/code> Application, applied by <code>local-up.sh<\/code>, renders the seven child Applications from <code>deploy/argocd/apps<\/code>. Every Application tracks the same repository and revision, syncs automatically, prunes and self-heals (<a href=\"../adr/0010-gitops-pull-model.md\">ADR 0010<\/a>).<\/p>"
   ],
   "after": [
-   "What Argo CD does <strong>not<\/strong> own: the namespaces, the Secrets, the platform (NATS, Postgres, Mailpit), the observability stack, Envoy Gateway and Argo CD itself. Those stay with <code>local-up.sh<\/code>."
+   "<p>What Argo CD does <strong>not<\/strong> own: the namespaces, the Secrets, the platform (NATS, Postgres, Mailpit), the observability stack, Envoy Gateway and Argo CD itself. Those stay with <code>local-up.sh<\/code>.<\/p>"
   ],
   "source": "flowchart TD\n    git[(\"GitHub<br/>jmmorell/k8s-order-saga<br/>revision: main or ARGOCD_REVISION\")]\n\n    root[\"Application root<br/>path deploy/argocd/apps\"]\n\n    subgraph children[\"Child Applications (ns argocd)\"]\n        so[\"svc-orders\"]\n        si[\"svc-inventory\"]\n        sp[\"svc-payments\"]\n        sn[\"svc-notifications\"]\n        sl[\"svc-loadgen\"]\n        sobs[\"saga-observability\"]\n        pol[\"policies\"]\n    end\n\n    git -->|\"pulled by repo-server\"| root\n    root --> so & si & sp & sn & sl & sobs & pol\n\n    chart[\"charts/service<br/>+ deploy/local/values/&lt;svc&gt;.yaml\"]\n    so & si & sp & sn & sl -.-> chart\n    chart -->|\"Deployment, Service,<br/>ServiceAccount\"| shop[\"ns shop\"]\n    sobs -->|\"charts/saga-observability<br/>PrometheusRule, dashboard\"| obs[\"ns observability\"]\n    pol -->|\"deploy/local/policies/*.yaml<br/>19 NetworkPolicies\"| nss[\"shop, platform,<br/>observability, argocd\"]\n"
  },
@@ -271,7 +275,7 @@ const DIAGRAMS = [
   "titleHtml": "Release path: from a commit to a rollout",
   "file": "11-release-path-from-a-commit-to-a-rollout.mmd",
   "before": [
-   "A release is a manual decision from <code>main<\/code>. The workflow builds and scans the images, pushes them to GHCR and commits the new tag; Argo CD sees the commit and rolls it out. Rolling back is <code>git revert<\/code> of the bump commit."
+   "<p>A release is a manual decision from <code>main<\/code>. The workflow builds and scans the images, pushes them to GHCR and commits the new tag; Argo CD sees the commit and rolls it out. Rolling back is <code>git revert<\/code> of the bump commit.<\/p>"
   ],
   "after": [],
   "source": "sequenceDiagram\n    autonumber\n    actor Dev as Developer\n    participant GH as GitHub (main)\n    participant CI as ci.yml\n    participant RL as release.yml\n    participant GHCR as GHCR\n    participant A as Argo CD\n    participant K as kind cluster\n\n    Dev->>GH: merge pull request\n    GH->>CI: push to main\n    CI->>CI: lint, test, charts, secrets,<br/>bump-script, actionlint\n    Dev->>RL: gh workflow run release.yml --ref main\n    loop each of the five services\n        RL->>RL: build amd64 + arm64\n        RL->>RL: Trivy: fail on fixable HIGH or CRITICAL\n        RL->>GHCR: push image service:sha (7 hex)\n    end\n    RL->>GH: bump job commits tag in deploy/local/values [skip ci]\n    A->>GH: poll (or Refresh in the UI)\n    A->>A: svc-* OutOfSync, then sync\n    A->>K: apply Deployments with the new tag\n    K->>GHCR: pull images\n    K->>K: rolling update, old pod kept until new is Ready\n    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 600 s.<br/>Fix: git revert the bump and push.\n"
@@ -364,7 +368,7 @@ function show(i) {
   document.title = `${d.num}. ${d.title.replace(/`/g, "")} · Cluster diagrams`;
   document.querySelectorAll("#list button").forEach((b, j) => b.setAttribute("aria-current", String(j === current)));
   $("mobile-select").value = String(current);
-  $("notes-body").innerHTML = [...d.before, ...d.after].map((p) => `<p>${p}</p>`).join("");
+  $("notes-body").innerHTML = [...d.before, ...d.after].join("");
   $("source-file").textContent = `docs/diagrams/${d.file}`;
   $("source-text").textContent = d.source;
   if (location.hash !== `#${d.num}`) history.replaceState(null, "", `#${d.num}`);

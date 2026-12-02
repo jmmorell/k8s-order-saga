@@ -1,0 +1,8 @@
+flowchart LR
+    user["curl / browser<br/>on the Mac"] -->|"127.0.0.1:8080"| map["kind port mapping"]
+    map -->|"node port 30080"| envoy["Envoy proxy<br/>ns envoy-gateway-system"]
+    envoy -->|"Gateway shop :80<br/>HTTPRoute PathPrefix /orders"| svc["Service orders:8080<br/>ns shop"]
+    svc --> o1["orders pod"]
+    svc --> o2["orders pod"]
+    eg["envoy-gateway controller"] -.->|"programs from<br/>GatewayClass eg, Gateway, HTTPRoute, EnvoyProxy"| envoy
+    loadgen["loadgen"] -->|"orders:8080<br/>inside the cluster"| svc

@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> PENDING: POST /orders and orders.created published
+    PENDING --> CONFIRMED: payments.succeeded
+    PENDING --> CANCELLED: inventory.rejected
+    PENDING --> CANCELLED: payments.failed
+    CONFIRMED --> [*]
+    CANCELLED --> [*]

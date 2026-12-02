@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    actor Dev as Developer
+    participant GH as GitHub (main)
+    participant CI as ci.yml
+    participant RL as release.yml
+    participant GHCR as GHCR
+    participant A as Argo CD
+    participant K as kind cluster
+
+    Dev->>GH: merge pull request
+    GH->>CI: push to main
+    CI->>CI: lint, test, charts, secrets,<br/>bump-script, actionlint
+    Dev->>RL: gh workflow run release.yml --ref main
+    loop each of the five services
+        RL->>RL: build amd64 + arm64
+        RL->>RL: Trivy: fail on fixable HIGH or CRITICAL
+        RL->>GHCR: push image service:sha (7 hex)
+    end
+    RL->>GH: bump job commits tag in deploy/local/values [skip ci]
+    A->>GH: poll (or Refresh in the UI)
+    A->>A: svc-* OutOfSync, then sync
+    A->>K: apply Deployments with the new tag
+    K->>GHCR: pull images
+    K->>K: rolling update, old pod kept until new is Ready
+    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 600 s.<br/>Fix: git revert the bump and push.

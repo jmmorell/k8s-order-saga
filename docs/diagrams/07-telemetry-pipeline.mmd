@@ -1,0 +1,20 @@
+flowchart LR
+    svcs["Five Go services<br/>OTel SDK + otelslog"] -->|"OTLP/HTTP :4318<br/>traces, metrics, logs"| otel["OTel Collector"]
+
+    otel -->|"traces<br/>OTLP/gRPC :4317"| tempo[("Tempo")]
+    otel -->|"logs<br/>OTLP/HTTP :3100/otlp"| loki[("Loki")]
+    otel -->|"metrics exposed on :8889"| prom[("Prometheus")]
+
+    natsx["NATS exporter :7777"] -->|"scraped"| prom
+    kubelet["kubelet / cAdvisor"] -->|"scraped"| prom
+    ksm["kube-state-metrics"] -->|"scraped"| prom
+
+    rules["PrometheusRule saga<br/>alerts + SLO burn rates"] -.-> prom
+    prom -->|"firing alerts"| am["Alertmanager"]
+    am -->|"team: saga → SMTP 1025"| mailpit["Mailpit"]
+    am -->|"everything else"| nullrcv["null receiver"]
+
+    grafana["Grafana<br/>dashboard saga.json"] --> prom
+    grafana --> tempo
+    grafana --> loki
+    tempo -.->|"logs for this span<br/>by trace_id"| loki

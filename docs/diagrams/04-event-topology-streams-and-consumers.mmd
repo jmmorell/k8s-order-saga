@@ -1,0 +1,33 @@
+flowchart LR
+    subgraph pubs["Publishers"]
+        po["orders"]
+        pi["inventory"]
+        pp["payments"]
+    end
+
+    subgraph js["NATS JetStream streams"]
+        ORDERS[("ORDERS<br/>orders.*")]
+        INVENTORY[("INVENTORY<br/>inventory.*")]
+        PAYMENTS[("PAYMENTS<br/>payments.*")]
+        DLQ[("DLQ<br/>dlq.&gt;")]
+    end
+
+    subgraph cons["Durable consumers"]
+        ci["inventory"]
+        cp["payments"]
+        co["orders"]
+        cn["notifications"]
+    end
+
+    po -->|"orders.created<br/>orders.confirmed<br/>orders.cancelled"| ORDERS
+    pi -->|"inventory.reserved<br/>inventory.rejected<br/>inventory.released"| INVENTORY
+    pp -->|"payments.succeeded<br/>payments.failed"| PAYMENTS
+
+    ORDERS -->|"orders.created"| ci
+    ORDERS -->|"orders.confirmed<br/>orders.cancelled"| cn
+    INVENTORY -->|"inventory.reserved"| cp
+    INVENTORY -->|"inventory.rejected"| co
+    PAYMENTS -->|"payments.succeeded<br/>payments.failed"| co
+    PAYMENTS -->|"payments.failed"| ci
+
+    cons -.->|"after 5 failures<br/>or a permanent error"| DLQ

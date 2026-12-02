@@ -1,0 +1,53 @@
+flowchart TB
+    subgraph mac["Mac (OrbStack)"]
+        subgraph kind["kind cluster: order-saga"]
+            direction TB
+            subgraph nodes["Nodes"]
+                cp["order-saga-control-plane<br/>API server, etcd, scheduler,<br/>controller manager"]
+                w1["order-saga-worker"]
+                w2["order-saga-worker2"]
+            end
+
+            subgraph shop["ns shop · PSA restricted · deny in+out"]
+                orders["orders ×2"]
+                inventory["inventory"]
+                payments["payments"]
+                notifications["notifications"]
+                loadgen["loadgen"]
+                gw["Gateway shop + HTTPRoute orders"]
+            end
+
+            subgraph platform["ns platform · PSA restricted · deny in+out"]
+                nats[("NATS JetStream")]
+                pg[("Postgres<br/>orders · inventory · payments")]
+                mailpit["Mailpit"]
+            end
+
+            subgraph obs["ns observability · PSA baseline · deny in"]
+                otel["OTel Collector"]
+                prom["Prometheus"]
+                am["Alertmanager"]
+                grafana["Grafana"]
+                tempo[("Tempo")]
+                loki[("Loki")]
+                ksm["kube-state-metrics"]
+                op["Prometheus Operator"]
+            end
+
+            subgraph argocd["ns argocd · PSA baseline · deny in"]
+                argo["Argo CD<br/>server, repo-server,<br/>application-controller"]
+            end
+
+            subgraph egs["ns envoy-gateway-system · PSA baseline"]
+                eg["envoy-gateway controller"]
+                envoy["Envoy proxy · NodePort 30080"]
+            end
+
+            subgraph ks["ns kube-system"]
+                dns["CoreDNS"]
+                kindnet["kindnet (CNI)"]
+                kp["kube-proxy"]
+                ms["metrics-server"]
+            end
+        end
+    end

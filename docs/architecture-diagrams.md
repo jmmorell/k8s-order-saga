@@ -2,6 +2,8 @@
 
 Diagrams of the local `order-saga` cluster: what runs where, who talks to whom, and how a commit becomes a running pod. They are Mermaid, so GitHub renders them in place. Terms are defined in the [technical glossary](technical_glossary.md); the decisions behind them are in the [ADRs](adr/).
 
+This file is the source. `make diagrams` extracts each diagram to `docs/diagrams/NN-<name>.mmd` and rebuilds `docs/diagrams/index.html`, a viewer with pan, zoom, fullscreen, dark mode and SVG download: open it in a browser (it loads Mermaid from a CDN). `make diagrams-check` fails if those files are out of date.
+
 ## Contents
 
 1. [Cluster overview](#1-cluster-overview)

@@ -1,0 +1,23 @@
+flowchart TD
+    git[("GitHub<br/>jmmorell/k8s-order-saga<br/>revision: main or ARGOCD_REVISION")]
+
+    root["Application root<br/>path deploy/argocd/apps"]
+
+    subgraph children["Child Applications (ns argocd)"]
+        so["svc-orders"]
+        si["svc-inventory"]
+        sp["svc-payments"]
+        sn["svc-notifications"]
+        sl["svc-loadgen"]
+        sobs["saga-observability"]
+        pol["policies"]
+    end
+
+    git -->|"pulled by repo-server"| root
+    root --> so & si & sp & sn & sl & sobs & pol
+
+    chart["charts/service<br/>+ deploy/local/values/&lt;svc&gt;.yaml"]
+    so & si & sp & sn & sl -.-> chart
+    chart -->|"Deployment, Service,<br/>ServiceAccount"| shop["ns shop"]
+    sobs -->|"charts/saga-observability<br/>PrometheusRule, dashboard"| obs["ns observability"]
+    pol -->|"deploy/local/policies/*.yaml<br/>19 NetworkPolicies"| nss["shop, platform,<br/>observability, argocd"]

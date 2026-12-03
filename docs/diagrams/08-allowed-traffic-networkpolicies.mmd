@@ -1,0 +1,39 @@
+flowchart LR
+    subgraph egs["envoy-gateway-system"]
+        envoy["Envoy proxy"]
+    end
+
+    subgraph shop["shop · default-deny"]
+        orders
+        inventory
+        payments
+        notifications
+        loadgen
+    end
+
+    subgraph platform["platform · default-deny"]
+        pg[("postgres")]
+        nats[("nats")]
+        natsx["nats exporter"]
+        mailpit["mailpit"]
+    end
+
+    subgraph obs["observability · deny ingress"]
+        otel["otel-collector"]
+        prom["Prometheus"]
+        am["Alertmanager"]
+        op["Prometheus Operator"]
+    end
+
+    api["API server<br/>host network"]
+
+    envoy -->|"8080"| orders
+    loadgen -->|"8080"| orders
+    orders & inventory & payments -->|"5432"| pg
+    orders & inventory & payments & notifications -->|"4222"| nats
+    notifications -->|"1025"| mailpit
+    shop -->|"4318"| otel
+    prom -->|"7777"| natsx
+    prom -->|"8889"| otel
+    am -->|"1025"| mailpit
+    api -->|"10250 webhooks"| op

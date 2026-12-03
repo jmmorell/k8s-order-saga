@@ -1,0 +1,16 @@
+flowchart TD
+    a["check_prereqs"] --> b["create_cluster<br/>kind, 3 nodes"]
+    b --> c["check_no_helm_workload<br/>fails on releases left from days 2-3"]
+    c --> d["apply_namespaces<br/>Pod Security labels"]
+    d --> e["ensure_secrets<br/>postgres, grafana"]
+    e --> f["install_platform<br/>postgres, mailpit (kubectl)<br/>nats (Helm)"]
+    f --> g["wait_platform"]
+    g --> h["install_observability (Helm)<br/>metrics-server, kps, tempo,<br/>loki, otel-collector"]
+    h --> i["install_gateway<br/>Envoy Gateway (Helm), Gateway API CRDs<br/>EnvoyProxy, GatewayClass,<br/>Gateway, HTTPRoute"]
+    i --> j["build_and_load_images<br/>only services tagged dev"]
+    j --> k["install_argocd (Helm)"]
+    k --> l["apply_root_app<br/>revision = ARGOCD_REVISION, default main"]
+    l --> m["wait_apps<br/>all Applications Synced + Healthy"]
+
+    h -.->|"provides CRDs:<br/>ServiceMonitor, PrometheusRule"| ruleuse["saga-observability<br/>(synced by Argo CD)"]
+    k -.->|"provides CRD:<br/>Application"| l

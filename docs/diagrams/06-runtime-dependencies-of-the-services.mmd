@@ -1,0 +1,30 @@
+flowchart LR
+    subgraph shop["ns shop"]
+        orders
+        inventory
+        payments
+        notifications
+        loadgen
+    end
+
+    subgraph platform["ns platform"]
+        nats[("NATS :4222")]
+        subgraph pg["Postgres :5432"]
+            dbo[("db orders")]
+            dbi[("db inventory")]
+            dbp[("db payments")]
+        end
+        mailpit["Mailpit SMTP :1025"]
+    end
+
+    otel["OTel Collector :4318<br/>ns observability"]
+    secret["Secret postgres<br/>(created by local-up.sh)"]
+
+    loadgen -->|"HTTP"| orders
+    orders --> dbo
+    inventory --> dbi
+    payments --> dbp
+    orders & inventory & payments & notifications --> nats
+    notifications --> mailpit
+    orders & inventory & payments & notifications & loadgen -->|"OTLP/HTTP"| otel
+    secret -.-> orders & inventory & payments

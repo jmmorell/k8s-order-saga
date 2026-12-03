@@ -1,4 +1,4 @@
-.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd
+.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check
 
 test:
 	go test -race ./...
@@ -112,3 +112,12 @@ policy-test:
 ci-local:
 	@. ./deploy/local/versions.env && docker run --rm -v "$(CURDIR):/repo:ro" -w /repo "$$ACTIONLINT_IMAGE" -color
 	./scripts/bump-image-tag_test.sh
+
+# Extracts the Mermaid diagrams of docs/architecture-diagrams.md into docs/diagrams/*.mmd and
+# rebuilds the viewer docs/diagrams/index.html (open it in a browser).
+diagrams:
+	./scripts/diagrams.py
+
+# Fails if docs/diagrams/ is out of date with docs/architecture-diagrams.md; prints DIAGRAMS OK.
+diagrams-check:
+	./scripts/diagrams.py --check

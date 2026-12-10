@@ -1,4 +1,4 @@
-.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check tf-check
+.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check tf-check gcp-up gcp-smoke gcp-policy-test gcp-evidence gcp-down
 
 test:
 	go test -race ./...
@@ -126,3 +126,37 @@ diagrams-check:
 # prints TF OK. Needs docker; calls no GCP API.
 tf-check:
 	./scripts/tf-check.sh
+
+# GKE + Cloud SQL (ADR 0011). GCP_PROJECT is required (never committed); gcp-up and gcp-down also
+# need TF_STATE_BUCKET, an existing GCS bucket for the Terraform state. GCP_DRY_RUN=1 prints the
+# commands instead of running them. These spend money: run make gcp-down when done.
+need-gcp-project = @test -n "$(GCP_PROJECT)" || { echo "GCP_PROJECT is not set" >&2; exit 1; }
+need-tf-bucket = @test -n "$(TF_STATE_BUCKET)" || { echo "TF_STATE_BUCKET is not set" >&2; exit 1; }
+
+# Creates the cluster and the instance with Terraform, installs the platform and Argo CD, and prints
+# the orders URL. ARGOCD_REVISION=<branch> tracks a branch instead of main. Idempotent.
+gcp-up:
+	$(need-gcp-project)
+	$(need-tf-bucket)
+	./scripts/gcp-up.sh
+
+# Runs the smoke test through the Gateway's public IP once it answers 2xx; prints SMOKE OK.
+gcp-smoke:
+	$(need-gcp-project)
+	./scripts/gcp-smoke.sh
+
+# Runs scripts/policy-test.sh against the GKE cluster; prints POLICY OK.
+gcp-policy-test:
+	$(need-gcp-project)
+	KUBE_CONTEXT=gke_$(GCP_PROJECT)_europe-west1-b_order-saga TARGET=gcp ./scripts/policy-test.sh
+
+# Writes docs/evidence/gcp/*.txt with the project ID redacted.
+gcp-evidence:
+	$(need-gcp-project)
+	./scripts/gcp-evidence.sh
+
+# Deletes the Gateway and the PVCs, runs terraform destroy and checks the project; prints GCP CLEAN.
+gcp-down:
+	$(need-gcp-project)
+	$(need-tf-bucket)
+	./scripts/gcp-down.sh

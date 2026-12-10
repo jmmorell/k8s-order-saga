@@ -246,4 +246,36 @@ for s in '          value: REVISION' '    targetRevision: REVISION' '          v
   grep -qxF -- "$s" $groot || fail "gcp root: lacks '$s'"
 done
 
+# deploy/gcp/policies and deploy/gcp/gateway (ADR 0011): the local policies plus the GCP changes.
+echo "== gcp policies and gateway"
+pol=$(kubectl kustomize deploy/gcp/policies) || fail "kubectl kustomize deploy/gcp/policies failed"
+# No CRD schemas offline for the Gateway API and HealthCheckPolicy kinds.
+kubeconform -strict -summary -skip Gateway,HTTPRoute,HealthCheckPolicy <<<"$pol"
+kubeconform -strict -summary -skip Gateway,HTTPRoute,HealthCheckPolicy \
+  deploy/gcp/gateway/gateway.yaml deploy/gcp/gateway/healthcheckpolicy.yaml deploy/local/gateway/httproute.yaml
+# Every local policy stays, except egress-postgres, which egress-cloudsql replaces.
+want=$({ ruby -ryaml -e 'ARGV.each { |f| YAML.load_stream(File.read(f)).each { |d| puts "#{d["metadata"]["namespace"]}/#{d["metadata"]["name"]}" if d } }' \
+  deploy/local/policies/{shop,platform,observability,argocd}.yaml |
+  grep -vxF shop/egress-postgres; echo shop/egress-cloudsql; } | sort)
+got=$(ruby -ryaml -e 'YAML.load_stream($stdin.read).each { |d| puts "#{d["metadata"]["namespace"]}/#{d["metadata"]["name"]}" if d }' <<<"$pol" | sort)
+[ "$want" = "$got" ] || fail "gcp policies: names differ from the local ones:"$'\n'"$(diff <(echo "$want") <(echo "$got"))"
+ruby -ryaml -e '
+  docs = YAML.load_stream($stdin.read).select { |d| d }
+  pol = ->(n) { docs.find { |d| d["metadata"]["name"] == n } }
+  from = pol.("orders-ingress")["spec"]["ingress"][0]["from"]
+  cidrs = from.map { |f| f["ipBlock"] && f["ipBlock"]["cidr"] }.compact
+  abort "orders-ingress ipBlocks: #{cidrs}" unless cidrs.sort == %w[130.211.0.0/22 35.191.0.0/16]
+  abort "orders-ingress lost its pod peers" unless from.size == 4
+  e = pol.("egress-cloudsql")["spec"]["egress"]
+  dest = e.flat_map { |r| r["ports"].map { |p| [r["to"][0]["ipBlock"]["cidr"], p["protocol"], p["port"]] } }.sort_by(&:to_s)
+  exp = [["0.0.0.0/0", "TCP", 3307], ["0.0.0.0/0", "TCP", 443],
+         ["169.254.169.252/32", "TCP", 988], ["169.254.169.254/32", "TCP", 80]].sort_by(&:to_s)
+  abort "egress-cloudsql destinations: #{dest}" unless dest == exp
+  abort "egress-cloudsql lacks the RFC 1918 exceptions" unless e[0]["to"][0]["ipBlock"]["except"] == %w[10.0.0.0/8 172.16.0.0/12 192.168.0.0/16]
+' <<<"$pol" || fail "gcp policies: orders-ingress or egress-cloudsql content is wrong"
+grep -qxF '  gatewayClassName: gke-l7-global-external-managed' deploy/gcp/gateway/gateway.yaml ||
+  fail "gcp gateway: wrong gatewayClassName"
+grep -qxF '        requestPath: /healthz' deploy/gcp/gateway/healthcheckpolicy.yaml ||
+  fail "gcp gateway: health check path is not /healthz"
+
 echo "CHART OK"

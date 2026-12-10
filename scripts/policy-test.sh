@@ -9,7 +9,12 @@ cd "$(dirname "$0")/.."
 # shellcheck source=../deploy/local/versions.env
 source deploy/local/versions.env
 
-K=(kubectl --context kind-order-saga)
+# KUBE_CONTEXT: the cluster to probe. TARGET: kind (default) or gcp (GKE: no Envoy namespace, Postgres
+# is Cloud SQL behind the Auth Proxy sidecar; ADR 0011).
+KUBE_CONTEXT=${KUBE_CONTEXT:-kind-order-saga}
+TARGET=${TARGET:-kind}
+case $TARGET in kind | gcp) ;; *) echo "TARGET must be kind or gcp, got '$TARGET'" >&2; exit 2 ;; esac
+K=(kubectl --context "$KUBE_CONTEXT")
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -21,6 +26,11 @@ levels=(
   envoy-gateway-system=baseline
   argocd=baseline
 )
+if [ "$TARGET" = gcp ]; then
+  kept=()
+  for entry in "${levels[@]}"; do [ "${entry%%=*}" = envoy-gateway-system ] || kept+=("$entry"); done
+  levels=("${kept[@]}")
+fi
 PSA_VERSION=v1.37
 
 echo "== Pod Security levels"
@@ -82,6 +92,18 @@ probes=(
   "platform-orders|platform||http://orders.shop:8080/healthz|deny"
   "notifications-internet|shop|notifications|https://example.com|deny"
 )
+
+# On GKE there is no Envoy and no in-cluster Postgres; the proxy sidecars reach the GKE metadata
+# server (169.254.169.252:988) for credentials, which no other shop pod may do.
+if [ "$TARGET" = gcp ]; then
+  kept=()
+  for p in "${probes[@]}"; do
+    case $p in *postgres*) ;; *) kept+=("$p") ;; esac
+  done
+  probes=("${kept[@]}")
+  probes+=("loadgen-metadata|shop|loadgen|telnet://169.254.169.252:988|deny")
+  probes+=("unlabelled-metadata|shop||telnet://169.254.169.252:988|deny")
+fi
 
 created=()
 cleanup() {

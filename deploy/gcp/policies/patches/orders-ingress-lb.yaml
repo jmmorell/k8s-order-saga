@@ -1,0 +1,9 @@
+# Adds the Google load balancer and health-check ranges to orders-ingress, next to the existing peers.
+- op: add
+  path: /spec/ingress/0/from/-
+  value:
+    ipBlock: {cidr: 35.191.0.0/16}
+- op: add
+  path: /spec/ingress/0/from/-
+  value:
+    ipBlock: {cidr: 130.211.0.0/22}

@@ -1,4 +1,4 @@
-.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check
+.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check tf-check
 
 test:
 	go test -race ./...
@@ -121,3 +121,8 @@ diagrams:
 # Fails if docs/diagrams/ is out of date with docs/architecture-diagrams.md; prints DIAGRAMS OK.
 diagrams-check:
 	./scripts/diagrams.py --check
+
+# Checks infra/gcp offline with the pinned Terraform image (init -backend=false, fmt -check, validate);
+# prints TF OK. Needs docker; calls no GCP API.
+tf-check:
+	./scripts/tf-check.sh

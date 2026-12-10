@@ -2,3 +2,11 @@
 bin/
 coverage.out
 .superpowers/
+# Terraform (infra/gcp): variable values, state, provider cache and backend config stay local.
+terraform.tfvars
+*.auto.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+*.backend.hcl
+backend.tfvars

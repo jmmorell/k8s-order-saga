@@ -39,12 +39,18 @@ resource "google_sql_database" "db" {
 
   name     = each.key
   instance = google_sql_database_instance.this.name
+
+  # The instance is destroyed anyway; dropping a database with live connections can fail.
+  deletion_policy = "ABANDON"
 }
 
 resource "google_sql_user" "saga" {
   name     = "saga"
   instance = google_sql_database_instance.this.name
   password = random_password.db.result
+
+  # The user owns objects, so dropping it can fail; deleting the instance removes it.
+  deletion_policy = "ABANDON"
 }
 
 # Workload Identity without Google service accounts: the Kubernetes ServiceAccounts are the principals.

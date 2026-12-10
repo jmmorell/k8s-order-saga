@@ -5,6 +5,8 @@ locals {
 
 data "google_project" "this" {
   project_id = var.project_id
+
+  depends_on = [google_project_service.api]
 }
 
 resource "google_project_service" "api" {
@@ -47,8 +49,10 @@ resource "google_container_cluster" "this" {
   network    = google_compute_network.vpc.id
   subnetwork = google_compute_subnetwork.nodes.id
 
-  # No default node pool: neither initial_node_count nor node_config is set (the provider's advice for
-  # GKE 1.36.4+). google_container_node_pool.pool is the only pool.
+  # The default pool is created and removed at once; google_container_node_pool.pool is the only pool.
+  # Works on any GKE version (see ADR 0011); the provider's deprecation warning is accepted.
+  remove_default_node_pool = true
+  initial_node_count       = 1
 
   # Dataplane V2: Cilium, enforces NetworkPolicy.
   datapath_provider = "ADVANCED_DATAPATH"

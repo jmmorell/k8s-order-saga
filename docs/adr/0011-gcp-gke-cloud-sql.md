@@ -54,6 +54,9 @@ If Cloud SQL cannot be used (quota, org policy, time), the same cluster runs wit
 
 - The Terraform state holds the database password, so the state bucket is private and the state is never committed. `.gitignore` covers `terraform.tfvars`, state and backend config.
 - `db-f1-micro` allows 25 connections, so each service keeps a small pool (`pool_max_conns=4`).
+- The cluster creates and removes the default node pool (`remove_default_node_pool = true`, `initial_node_count = 1`) because that works on any GKE version. Newer versions let the provider omit both, and it prints a deprecation warning on `validate`, which is accepted.
+- The database user and databases use `deletion_policy = "ABANDON"`: dropping them can fail (the user owns objects, databases have live connections), and deleting the instance removes them anyway.
+- The nodes use the default Compute Engine service account with the `cloud-platform` scope; a dedicated minimal node service account is for a later iteration.
 - Spot nodes can be reclaimed at any time; acceptable for a run that is torn down.
 - Instance and cluster have `deletion_protection = false` and the instance has no backups: `make gcp-down` must be able to remove everything, and the data is a demo.
 - Terraform is checked offline in CI with the pinned image (`init -backend=false`, `fmt -check`, `validate`); `apply` is a manual step because it spends money.

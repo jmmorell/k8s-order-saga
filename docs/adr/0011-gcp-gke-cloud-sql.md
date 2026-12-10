@@ -42,7 +42,7 @@ GCP differences live in `deploy/gcp/values/*.yaml`, added after `deploy/local/va
 
 ### Plan B: in-cluster Postgres
 
-If Cloud SQL cannot be used (quota, org policy, time), the same cluster runs with the in-cluster Postgres of the local platform: no proxy, no overlay for the database, same Terraform minus `cloudsql.tf`. Cost and risk are lower, the managed-database part of the demo is lost.
+If Cloud SQL cannot be used (quota, org policy, time), the same cluster runs with the in-cluster Postgres of the local platform: no proxy, no overlay for the database, and the same Terraform applied with `-target=google_container_node_pool.pool`, so only the APIs, the network, the cluster and the node pool are created (the steps are in the day-5 tour, section 9). Cost and risk are lower, the managed-database part of the demo is lost.
 
 ## Alternatives considered
 
@@ -60,4 +60,5 @@ If Cloud SQL cannot be used (quota, org policy, time), the same cluster runs wit
 - Spot nodes can be reclaimed at any time; acceptable for a run that is torn down.
 - Instance and cluster have `deletion_protection = false` and the instance has no backups: `make gcp-down` must be able to remove everything, and the data is a demo.
 - Terraform is checked offline in CI with the pinned image (`init -backend=false`, `fmt -check`, `validate`); `apply` is a manual step because it spends money.
+- A deleted Cloud SQL instance's name stays reserved for about a week, so the instance is named `order-saga-<hex>` with a `random_id` suffix; a run soon after a teardown gets a new name, and the connection name is read from Terraform's output.
 - Resources the Gateway controller creates (forwarding rules, backend services, NEGs) are not in Terraform state, so teardown deletes the Gateway first.

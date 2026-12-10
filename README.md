@@ -270,7 +270,7 @@ Before day 5 starts, the author checks that they own this part:
 Before the roadmap continues, the author checks that they own this part:
 
 - [ ] `make tf-check` → `TF OK` (with the expected `remove_default_node_pool` deprecation warning)
-- [ ] Prerequisites done by hand: dedicated project with billing linked, a 20 EUR budget alert (50/90/100 %), a versioned private state bucket, both `gcloud auth login` and `gcloud auth application-default login`
+- [ ] Prerequisites done by hand: dedicated project with billing linked, a 20 EUR budget alert (50/90/100 %), a versioned private state bucket, both `gcloud auth login` and `gcloud auth application-default login`, `gke-gcloud-auth-plugin` installed
 - [ ] `GCP_PROJECT=... TF_STATE_BUCKET=... ARGOCD_REVISION=day5/gke-terraform make gcp-up`, then `make gcp-up` again (Terraform reports no changes, the services do not restart)
 - [ ] `make gcp-smoke` → `SMOKE OK`, `make gcp-policy-test` → `POLICY OK`
 - [ ] Proxy logs show `ready for new connections`; one trace and the dashboard screenshotted into `docs/evidence/gcp/`

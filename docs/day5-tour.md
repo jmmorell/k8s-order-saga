@@ -34,9 +34,12 @@ Nothing here is automated, on purpose: it is account setup, and some of it costs
 
 ```bash
 brew install --cask gcloud-cli
+gcloud components install gke-gcloud-auth-plugin
 brew install hashicorp/tap/terraform
-gcloud --version; terraform version
+gcloud --version; gke-gcloud-auth-plugin --version; terraform version
 ```
+
+`kubectl` cannot talk to a GKE cluster without `gke-gcloud-auth-plugin` (the kubeconfig entry that `get-credentials` writes calls it for a token), and the Homebrew cask does not install it. Every `gcp-*` script checks for it.
 
 `terraform version` must show 1.17 or a newer 1.x: the module requires `~> 1.17`. (The offline check `make tf-check` runs the exact version pinned in `TERRAFORM_IMAGE`.)
 
@@ -127,7 +130,7 @@ make gcp-up
 
 It takes about 15 to 25 minutes, most of it Google creating the cluster and the database. It is safe to re-run (section 3.1). The script is `scripts/gcp-up.sh`; the shared install functions are in `scripts/lib/cluster.sh` (the same ones `local-up.sh` uses, with the kube context and a values overlay as parameters) and `scripts/lib/gcp.sh`. Phases, in order:
 
-1. **Prerequisites.** `gcloud`, `terraform`, `kubectl`, `helm`, `openssl`, application-default credentials, and the two variables. It stops at the first one that is missing and names it.
+1. **Prerequisites.** `gcloud`, `gke-gcloud-auth-plugin`, `terraform`, `kubectl`, `helm`, `openssl`, `git`, application-default credentials, and the two variables. It stops at the first one that is missing and names it. It also fetches `ARGOCD_REVISION` from `origin` and fails if that revision lacks `deploy/gcp` or is not pushed (Argo CD pulls from GitHub, not from your checkout); if it is your checked-out branch and your local commits differ from GitHub's, it warns.
 2. **`terraform init` and `apply`.** Creates the APIs, the VPC, the cluster, the node pool, the Cloud SQL instance, the three databases, the user and the IAM bindings. Section 4 reads the plan.
 3. **`gcloud container clusters get-credentials`.** Adds and selects the GKE context (see section 0).
 4. **Namespaces.** `deploy/local/platform/namespaces.yaml` minus `envoy-gateway-system`: GKE provides the load balancer, so Envoy Gateway is not installed. The Pod Security labels are the same as on kind.
@@ -172,10 +175,10 @@ terraform -chdir=infra/gcp state list
 terraform -chdir=infra/gcp plan -var project_id=$GCP_PROJECT
 ```
 
-The state list shows about 16 resources; the plan says `No changes`. (If `terraform` complains that it is not initialised, run `make gcp-up` once first, or `terraform -chdir=infra/gcp init -backend-config=bucket=$TF_STATE_BUCKET`.) The files:
+The state list shows 19 entries (18 resources plus the `data.google_project` lookup); the plan says `No changes`. (If `terraform` complains that it is not initialised, run `make gcp-up` once first, or `terraform -chdir=infra/gcp init -backend-config=bucket=$TF_STATE_BUCKET`.) The files:
 
-- **`main.tf`**: three `google_project_service` (enabling the `container`, `sqladmin` and `compute` APIs; `disable_on_destroy = false` so destroy does not switch off APIs other things might use), the VPC and subnet (`10.10.0.0/20`, plus secondary ranges for pods `10.20.0.0/16` and services `10.30.0.0/20`, as GKE's VPC-native networking requires), the cluster and the node pool.
-- **`cloudsql.tf`**: the Cloud SQL instance (`POSTGRES_17`, `db-f1-micro`, zonal, 10 GB, no backups, public IP with **no authorized networks**: nothing can connect except through the proxy), the databases `orders`, `inventory` and `payments`, the user `saga` with a password from `random_password`, and three `google_project_iam_member`.
+- **`main.tf`**: four `google_project_service` (enabling the `container`, `sqladmin`, `compute` and `cloudresourcemanager` APIs, the last for the project-number lookup and the IAM bindings; `disable_on_destroy = false` so destroy does not switch off APIs other things might use), the VPC and subnet (`10.10.0.0/20`, plus secondary ranges for pods `10.20.0.0/16` and services `10.30.0.0/20`, as GKE's VPC-native networking requires), the cluster and the node pool.
+- **`cloudsql.tf`**: the Cloud SQL instance, named `order-saga-<4 hex digits>` from a `random_id` because a deleted instance's name stays reserved for about a week (`POSTGRES_17`, `db-f1-micro`, zonal, 10 GB, no backups, public IP with **no authorized networks**: nothing can connect except through the proxy), the databases `orders`, `inventory` and `payments`, the user `saga` with a password from `random_password`, and three `google_project_iam_member`.
 - **`outputs.tf`**: the values the bootstrap reads, one of them marked `sensitive` (the password; it is not printed in a plan or an apply).
 - **`versions.tf`**: exact provider versions, the `gcs` backend (the bucket comes from `-backend-config`, never from a committed file), and `.terraform.lock.hcl` pinning the provider checksums.
 
@@ -196,7 +199,7 @@ A service on GCP has two containers: the proxy (`cloud-sql-proxy`, the native si
 kubectl --context $CTX get pod -n shop -l app.kubernetes.io/name=orders -o jsonpath='{range .items[0].spec.initContainers[*]}{.name}{" restartPolicy="}{.restartPolicy}{" args="}{.args}{"\n"}{end}'
 ```
 
-You should see `cloud-sql-proxy restartPolicy=Always args=["--port=5432","--address=127.0.0.1","<project>:europe-west1:order-saga"]`. (The project ID appears here, since it is real output; do not paste it into the repository.) The chart builds this from `cloudSqlProxy` in `charts/service/templates/deployment.yaml`; Argo CD sets the instance as a helm parameter from the root Application, and `deploy/gcp/values/orders.yaml` switches it on and sets `DATABASE_URL` to `127.0.0.1:5432`. The proxy has the same `restricted` securityContext as the services.
+You should see `cloud-sql-proxy restartPolicy=Always args=["--port=5432","--address=127.0.0.1","<project>:europe-west1:order-saga-<hex>"]`, where `<hex>` is the instance's random suffix (`terraform -chdir=infra/gcp output instance_connection_name`). (The project ID appears here, since it is real output; do not paste it into the repository.) The chart builds this from `cloudSqlProxy` in `charts/service/templates/deployment.yaml`; Argo CD sets the instance as a helm parameter from the root Application, and `deploy/gcp/values/orders.yaml` switches it on and sets `DATABASE_URL` to `127.0.0.1:5432`. The proxy has the same `restricted` securityContext as the services.
 
 Now the logs:
 
@@ -267,9 +270,9 @@ It takes about 10 to 15 minutes. The order matters, and the reason is the second
 1. **Delete the Gateway and the PVCs first.** The GKE Gateway controller, not Terraform, created the forwarding rules, backend services and NEGs. Terraform does not know them, and the NEGs sit in the VPC, so `terraform destroy` would fail on the network (or worse, leave the load balancer behind, which keeps billing). The script deletes the HTTPRoute, the health check policy and the Gateway, uninstalls NATS and deletes the PVCs (NATS's persistent disk is a Compute Engine disk that outlives the cluster otherwise).
 2. **Wait until they are gone.** It polls `gcloud compute forwarding-rules`, `network-endpoint-groups` and `disks` until nothing of ours is listed, up to 10 minutes.
 3. **`terraform destroy`.** Cluster, node pool, Cloud SQL, network, IAM bindings.
-4. **The leftover check.** It lists instances, Cloud SQL instances, forwarding rules, addresses, disks and NEGs in the **whole project** and fails if any is left. That is why you use a dedicated project: a VM you made there for another purpose would be reported as a leftover.
+4. **The leftover check.** It lists GKE clusters, instances, Cloud SQL instances, forwarding rules, addresses, disks and NEGs in the **whole project**, plus firewall rules in the `order-saga` network, and fails if any is left. That is why you use a dedicated project: a VM you made there for another purpose would be reported as a leftover.
 
-You should see `GCP CLEAN` at the end. If you see `GCP NOT CLEAN, still in project ...` followed by a list, **do not walk away**: delete those resources (console or `gcloud ... delete`) and run `make gcp-down` again. It is safe to re-run after a partial destroy; without a cluster it skips the Kubernetes part.
+You should see `GCP CLEAN` at the end. If you see `GCP NOT CLEAN, still in project ...` followed by a list, **do not walk away**: delete those resources (console or `gcloud ... delete`) and run `make gcp-down` again. It is safe to re-run after a partial destroy; without a cluster it skips the Kubernetes part, but stops if the Gateway's load balancer or NEGs are still there (section 10.1). If `terraform destroy` fails, the leftover check still runs and the script fails.
 
 Then confirm in the console (Billing, Reports, filtered by this project) that nothing is running, and switch back to kind:
 
@@ -307,7 +310,7 @@ gcloud compute network-endpoint-groups list --project $GCP_PROJECT
 gcloud compute disks list --project $GCP_PROJECT
 ```
 
-Forwarding rules named `gkegw...` and NEGs in the `order-saga` network belong to the Gateway; disks named `pvc-...` to a PersistentVolumeClaim. If the cluster still exists, check that the Gateway is gone (`kubectl --context $CTX get gateway -A`). If the cluster is already destroyed, delete the leftovers by hand (`gcloud compute forwarding-rules delete <name> --global`, `network-endpoint-groups delete <name> --zone europe-west1-b`, `disks delete <name> --zone europe-west1-b`), wait a minute, and run `make gcp-down` again, which finishes the destroy and re-checks.
+Forwarding rules named `gkegw...` and NEGs in the `order-saga` network belong to the Gateway; disks named `pvc-...` to a PersistentVolumeClaim. Firewall rules in the `order-saga` network (`gcloud compute firewall-rules list --project $GCP_PROJECT --filter='network~/networks/order-saga$'`) can also keep the network from being deleted; the leftover check lists them. If the cluster still exists, check that the Gateway is gone (`kubectl --context $CTX get gateway -A`). If the cluster is already destroyed, nothing will delete the Gateway's resources any more, and `make gcp-down` stops before `terraform destroy` with the list and the commands. Delete them by hand in this order, each with `--project $GCP_PROJECT` (list the `gkegw` ones of each kind with `gcloud compute <kind> list --filter='name~^gkegw'`): `forwarding-rules`, `target-http-proxies`, `url-maps`, `backend-services`, `health-checks` (all `delete <name> --global`), then `network-endpoint-groups delete <name> --zone europe-west1-b`, then `disks delete <pvc-...> --zone europe-west1-b`, and any firewall rule left in the network (`firewall-rules delete <name>`). Wait a minute and run `make gcp-down` again, which finishes the destroy and re-checks.
 
 **2. A service never becomes Ready (`CrashLoopBackOff`, or `0/2` or `1/2`).** Start with the proxy:
 
@@ -319,7 +322,7 @@ kubectl --context $CTX -n shop describe pod -l app.kubernetes.io/name=orders
 - `ready for new connections` is missing and the log says it could not get credentials or an access token: the proxy cannot reach the metadata server. Run `make gcp-policy-test`; check that `egress-cloudsql` exists in `shop` and allows `169.254.169.252` on TCP 988 and `169.254.169.254` on 80.
 - `permission denied`, `cloudsql.instances.get` or `Cloud SQL Admin API has not been used`: the IAM binding or the API is missing. Re-run `make gcp-up` (Terraform converges) and compare the principal in the project's IAM policy (section 5) with the pod's namespace and ServiceAccount.
 - `password authentication failed` in the **service's** log (not the proxy's): the `postgres` Secret does not match the Cloud SQL user. This happens if the Secret was created from an older Terraform state; delete it and run `make gcp-up` (it is recreated from the current state): `kubectl --context $CTX -n shop delete secret postgres`, then restart the pods.
-- The service restarts once or twice at start-up and then settles: it tried to connect before the proxy was listening. The proxy has no startup probe yet (it is in the backlog); the service retries.
+- The service logs failed connection attempts at start-up for a few seconds and then settles: it started before the proxy was listening, and the database connection retries every second until it answers. The proxy has no startup probe yet (it is in the backlog). A restart here points to something else, such as a crash; read the service's previous log (`--previous`).
 
 **3. The Gateway is `Programmed` but the address returns 502 or 404.** Often it is only the load balancer still propagating (a few minutes); `make gcp-smoke` waits for this. If it persists beyond ten minutes, the load balancer thinks `orders` is unhealthy. GKE's default health check requests `/`, which `orders` answers with 404, so we override it:
 
@@ -336,7 +339,7 @@ The policy must target the Service `orders` with `requestPath: /healthz` on port
 
 **5. `make gcp-up` fails halfway.** Read the last `==>` line to see the phase, fix the cause (a quota in Terraform's error, `gcloud` not logged in, a pod not Ready) and run `make gcp-up` again: Terraform continues from the state, the Secrets are created only if absent, the Helm installs are upgrades. Two special cases: if `terraform apply` ends with `Error acquiring the state lock`, a previous run was interrupted; `terraform -chdir=infra/gcp force-unlock <id>` clears it once you are sure nothing is running. If `terraform output` fails because the state is empty or the bucket is wrong, the `postgres` Secret must not be created from it (check `echo $TF_STATE_BUCKET`).
 
-**Also:** `make gcp-*` says `GCP_PROJECT is not set` (export it, section 0); `kubectl` talks to the wrong cluster (`kubectl config use-context kind-order-saga`, or pass `--context $CTX`); the spot nodes were reclaimed (`kubectl get nodes` shows fewer than three; GKE replaces them within minutes and the pods reschedule).
+**Also:** names do not resolve (`lookup nats.platform... i/o timeout` in a service log): the DNS NetworkPolicies allow port 53 only to pods labelled `k8s-app: kube-dns` in `kube-system`. Check that GKE's DNS pods carry that label (`kubectl --context $CTX -n kube-system get pods -l k8s-app=kube-dns`); if the cluster uses another DNS provider (Cloud DNS for GKE, or NodeLocal DNSCache on `169.254.20.10`), the egress rules need that destination instead. `make gcp-*` says `GCP_PROJECT is not set` (export it, section 0); `kubectl` talks to the wrong cluster (`kubectl config use-context kind-order-saga`, or pass `--context $CTX`); the spot nodes were reclaimed (`kubectl get nodes` shows fewer than three; GKE replaces them within minutes and the pods reschedule).
 
 ## Before you leave
 

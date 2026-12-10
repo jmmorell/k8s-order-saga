@@ -28,8 +28,28 @@ check_prereqs() {
     echo "ARGOCD_REVISION '$ARGOCD_REVISION' is not a plain branch, tag or commit name" >&2
     exit 1
   fi
-  require_tools gcloud terraform kubectl helm openssl
+  require_tools gcloud gke-gcloud-auth-plugin terraform kubectl helm openssl git
   require_adc
+  check_revision
+}
+
+# Argo CD pulls ARGOCD_REVISION from GitHub, so it must be pushed and must carry deploy/gcp.
+# Warns when it is the checked-out branch and the local commits differ from what was fetched.
+check_revision() {
+  echo "==> checking that origin has $ARGOCD_REVISION with deploy/gcp"
+  if dry; then
+    echo "+ git fetch -q origin $ARGOCD_REVISION" >&2
+    echo "+ git cat-file -e FETCH_HEAD:deploy/gcp/root.yaml" >&2
+    return
+  fi
+  if ! git fetch -q origin "$ARGOCD_REVISION" || ! git cat-file -e FETCH_HEAD:deploy/gcp/root.yaml 2>/dev/null; then
+    echo "ARGOCD_REVISION '$ARGOCD_REVISION': revision lacks deploy/gcp, or is not pushed" >&2
+    exit 1
+  fi
+  if [ "$(git rev-parse --abbrev-ref HEAD)" = "$ARGOCD_REVISION" ] &&
+    [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+    echo "warning: local $ARGOCD_REVISION differs from origin (unpushed commits?); Argo CD deploys origin's" >&2
+  fi
 }
 
 terraform_apply() {
@@ -51,13 +71,20 @@ apply_namespaces() {
 }
 
 # Secret postgres (key password) in shop, from Terraform's generated password, only if absent. The
-# password goes from terraform to kubectl through a pipe: never printed, never in a command line.
+# password goes from terraform to kubectl through a variable and a pipe (printf is a builtin):
+# never printed, never in a command line. An empty output fails, so no empty Secret is created.
 ensure_postgres_secret() {
   echo "==> ensuring postgres secret"
   if ! dry && "${K[@]}" -n shop get secret postgres >/dev/null 2>&1; then
     return
   fi
-  terraform -chdir="$TF_DIR" output -raw db_password |
+  local pw
+  pw=$(terraform -chdir="$TF_DIR" output -raw db_password)
+  if [ -z "$pw" ] && ! dry; then
+    echo "terraform output db_password is empty; not creating the postgres secret" >&2
+    exit 1
+  fi
+  printf '%s' "$pw" |
     "${K[@]}" -n shop create secret generic postgres --from-file=password=/dev/stdin >/dev/null
 }
 
@@ -81,7 +108,12 @@ apply_gateway() {
 apply_root_app() {
   local conn manifest
   conn=$(terraform -chdir="$TF_DIR" output -raw instance_connection_name)
-  if dry; then conn='<instance_connection_name>'; fi
+  if dry; then
+    conn='<instance_connection_name>'
+  elif [ -z "$conn" ]; then
+    echo "terraform output instance_connection_name is empty" >&2
+    exit 1
+  fi
   echo "==> applying the root Application (revision $ARGOCD_REVISION, instance $conn)"
   manifest=$(sed -E \
     -e "s#^( *(targetRevision|value): )REVISION\$#\1${ARGOCD_REVISION}#" \

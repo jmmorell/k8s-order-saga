@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 source scripts/lib/gcp.sh
 
 require_env GCP_PROJECT
-require_tools kubectl curl
+require_tools kubectl gke-gcloud-auth-plugin curl
 
 # Succeeds when the load balancer answers 2xx: once for a POST (the only 2xx route that needs no
 # existing order; it places one ordinary order), then five times in a row for a GET of that order,

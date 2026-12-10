@@ -1,6 +1,6 @@
 locals {
   cluster_name = "order-saga"
-  apis         = toset(["container", "sqladmin", "compute"])
+  apis         = toset(["container", "sqladmin", "compute", "cloudresourcemanager"])
 }
 
 data "google_project" "this" {

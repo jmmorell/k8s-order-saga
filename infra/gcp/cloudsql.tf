@@ -3,8 +3,14 @@ resource "random_password" "db" {
   special = false
 }
 
+# A deleted Cloud SQL instance name stays reserved for about a week, so each instance gets a
+# random suffix and a run after a teardown does not collide with the previous one.
+resource "random_id" "sql" {
+  byte_length = 2
+}
+
 resource "google_sql_database_instance" "this" {
-  name             = "order-saga"
+  name             = "order-saga-${random_id.sql.hex}"
   region           = var.region
   database_version = "POSTGRES_17"
 

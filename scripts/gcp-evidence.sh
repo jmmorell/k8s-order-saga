@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Writes the evidence of the GKE run to docs/evidence/gcp/*.txt: nodes, pods by namespace, the
 # Argo CD Applications, the gateway, an excerpt of the Cloud SQL proxy log, the smoke output and
-# 'terraform state list'. The project ID is replaced with <project> in every file, and the script
-# fails if a file still holds it or the database password. Needs GCP_PROJECT and the Terraform
-# working directory that gcp-up initialised; GCP_DRY_RUN=1 prints the commands instead.
+# 'terraform state list'. The project ID is replaced with <project> in every file; a file that
+# still holds it or the database password is removed and the script fails. Needs GCP_PROJECT and
+# the Terraform working directory that gcp-up initialised; GCP_DRY_RUN=1 prints the commands instead.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 source scripts/lib/gcp.sh
 
 require_env GCP_PROJECT
-require_tools kubectl terraform curl
+require_tools kubectl gke-gcloud-auth-plugin terraform curl
 
 OUT=docs/evidence/gcp
 
@@ -37,7 +37,7 @@ proxy_logs() {
   done
 }
 
-mkdir -p "$OUT"
+dry || mkdir -p "$OUT"
 save nodes "${K[@]}" get nodes -o wide
 save pods "${K[@]}" get pods -A -o wide --sort-by=.metadata.namespace
 save applications "${K[@]}" -n argocd get applications.argoproj.io
@@ -51,14 +51,42 @@ if dry; then
   exit 0
 fi
 
+# leak_check <what> <grep pattern args...>: adds every evidence file that matches to $leaks; a
+# grep error (not "no match") fails at once. The files are removed only after both checks ran.
+leaks=""
+leak_check() {
+  local what=$1 files rc=0
+  shift
+  files=$(grep -lF "$@" "$OUT"/*.txt) || rc=$?
+  case $rc in
+    0)
+      echo "these files contain the $what:" >&2
+      echo "$files" >&2
+      leaks+="$files"$'\n'
+      ;;
+    1) ;;
+    *)
+      echo "grep failed while checking the evidence for the $what" >&2
+      exit 1
+      ;;
+  esac
+}
+
 # The redaction must have caught every occurrence; the password must never have been there. The
-# password is passed to grep as a pattern file, so it is not in any command line.
-if grep -rlF -- "$GCP_PROJECT" "$OUT"/*.txt; then
-  echo "the files above still contain the project ID" >&2
+# password goes to grep as a pattern file from a variable (printf is a builtin), so it is not in
+# any command line; an empty terraform output would make the check pass vacuously, so it fails.
+pw=$(terraform -chdir="$TF_DIR" output -raw db_password)
+if [ -z "$pw" ]; then
+  echo "terraform output db_password is empty; cannot check the evidence for it" >&2
   exit 1
 fi
-if grep -rlF -f <(terraform -chdir="$TF_DIR" output -raw db_password) "$OUT"/*.txt; then
-  echo "the files above contain the database password" >&2
+leak_check "project ID" -- "$GCP_PROJECT"
+leak_check "database password" -f <(printf '%s\n' "$pw")
+if [ -n "$leaks" ]; then
+  while IFS= read -r f; do
+    [ -z "$f" ] || rm -f -- "$f"
+  done <<<"$leaks"
+  echo "EVIDENCE FAILED: the files above were removed; fix the cause and re-run" >&2
   exit 1
 fi
 echo "EVIDENCE OK ($OUT)"

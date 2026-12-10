@@ -38,9 +38,11 @@ brew install hashicorp/tap/terraform
 gcloud --version; terraform version
 ```
 
+`terraform version` must show 1.17 or a newer 1.x: the module requires `~> 1.17`. (The offline check `make tf-check` runs the exact version pinned in `TERRAFORM_IMAGE`.)
+
 The scripts run `terraform` from your PATH. The pinned Terraform image in `deploy/local/versions.env` is only for the offline check `make tf-check`, which also runs in CI.
 
-**Create a dedicated project and link billing.** Use a project that holds nothing else. The leftover check in section 7 lists every compute and Cloud SQL resource in the project, so anything unrelated in it would make `make gcp-down` fail.
+**Create a dedicated project and link billing.** Use a project that holds nothing else. The leftover check in section 8 lists every compute and Cloud SQL resource in the project, so anything unrelated in it would make `make gcp-down` fail.
 
 ```bash
 gcloud auth login
@@ -63,10 +65,9 @@ gcloud storage buckets describe gs://<bucket> --format='value(versioning_enabled
 
 You should see `True`. The bucket is private, and it must stay that way: the state holds the database password. It is the only thing that survives `make gcp-down` (a few kilobytes, effectively free), and Terraform finds it through `TF_STATE_BUCKET`. (The first command may ask to enable the Cloud Storage API for the project; accept.)
 
-**Log in twice.** The two are different credentials: `gcloud auth login` is for the `gcloud` command, `gcloud auth application-default login` is for Terraform (it reads "application-default credentials"). `gcp-up` checks for the second and says so if it is missing.
+**Log in twice** (the first login you already did above). The two are different credentials: `gcloud auth login` is for the `gcloud` command, `gcloud auth application-default login` is for Terraform (it reads "application-default credentials"). `gcp-up` checks for the second and says so if it is missing.
 
 ```bash
-gcloud auth login
 gcloud auth application-default login
 gcloud auth application-default set-quota-project <project-id>
 ```
@@ -114,7 +115,7 @@ Prices are **approximate**, for `europe-west1`, and they change: check the [Comp
 | Cloud SQL `db-f1-micro`, 10 GB SSD, no HA, no backups | `google_sql_database_instance.this` | about 0.02 EUR |
 | Load balancer forwarding rule | created by the Gateway, not by Terraform | about 0.02 EUR |
 | GKE zonal cluster management fee | `google_container_cluster.this` | 0.10 USD, **covered by the free tier credit** (one zonal cluster per billing account) |
-| NATS PVC, Cloud NAT, logging | NATS disk 5 GB; no NAT; logs limited to system components | negligible |
+| NATS PVC, Cloud NAT, logging | NATS disk 1 GB; no NAT; logs limited to system components | negligible |
 
 A realistic total is **0.10 to 0.20 EUR per hour**, so a four-hour session is around one euro. The 20 EUR budget is far above that: it only fires if something stays on for days. The free tier credit is applied to the cluster fee of the first zonal (or Autopilot) cluster of the billing account; a second cluster in the same account would pay the fee.
 
@@ -253,7 +254,7 @@ Open `http://localhost:3000`, user `admin`. Open the **Order saga** dashboard (g
 make gcp-evidence
 ```
 
-You should see one `==> docs/evidence/gcp/<name>.txt` line per file and `EVIDENCE OK`. The files: `nodes`, `pods`, `applications`, `gateway`, `proxy-log` (the last 20 lines of each proxy), `smoke` (which runs `gcp-smoke` again) and `terraform-state`. Every file has the project ID replaced by `<project>`, and the script fails if one still contains it or the database password. Read each file before committing: the script's check is a safety net, not a review. The evidence is committed together with your screenshots, and only then is the pull request opened.
+You should see one `==> docs/evidence/gcp/<name>.txt` line per file and `EVIDENCE OK`. The files: `nodes`, `pods`, `applications`, `gateway`, `proxy-log` (the last 20 lines of each proxy), `smoke` (which runs `gcp-smoke` again, so it places another order) and `terraform-state`. Every file has the project ID replaced by `<project>`, and the script fails if one still contains it or the database password. Read each file before committing: the script's check is a safety net, not a review. The evidence is committed together with your screenshots, and only then is the pull request opened.
 
 ## 8. `make gcp-down` and `GCP CLEAN`
 

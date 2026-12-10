@@ -1,6 +1,7 @@
 terraform {
-  # Same version as TERRAFORM_IMAGE in deploy/local/versions.env.
-  required_version = "= 1.17.3"
+  # Any 1.x from 1.17 on, so a Terraform installed with brew works. tf-check and CI run the exact
+  # version pinned in TERRAFORM_IMAGE (deploy/local/versions.env).
+  required_version = "~> 1.17"
 
   required_providers {
     google = {

@@ -1,8 +1,8 @@
 # Technical glossary
 
-Every element and concept in the local Kubernetes cluster (`kind-order-saga`), what it means, and where to find it in this cluster or this repository. Terms are grouped by topic and sorted alphabetically within each group. *Italics* point to another entry.
+Every element and concept in the local Kubernetes cluster (`kind-order-saga`) and in the one-off GKE run, what it means, and where to find it in this cluster or this repository. Terms are grouped by topic and sorted alphabetically within each group. *Italics* point to another entry.
 
-For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Helm, Gateway), [day 3](day3-tour.md) (observability), and [day 4](day4-tour.md) (security, GitOps). The design decisions are in the [ADRs](adr/).
+For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Helm, Gateway), [day 3](day3-tour.md) (observability), [day 4](day4-tour.md) (security, GitOps) and [day 5](day5-tour.md) (GKE, Cloud SQL, Terraform). The design decisions are in the [ADRs](adr/).
 
 ## Contents
 
@@ -19,6 +19,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 11. [Observability](#11-observability)
 12. [CI and supply chain](#12-ci-and-supply-chain)
 13. [Tooling and commands](#13-tooling-and-commands)
+14. [Google Cloud and Terraform](#14-google-cloud-and-terraform)
 
 ---
 
@@ -590,7 +591,63 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 | kind cluster | `local-up`, `local-down`, `local-status`, `local-smoke`, `local-reload`, `local-dlq` |
 | UIs | `grafana`, `prom`, `alerts`, `argocd` |
 | Checks on the running cluster | `obs-check`, `policy-test` |
+| GKE and Terraform (day 5) | `tf-check`, `gcp-up`, `gcp-smoke`, `gcp-policy-test`, `gcp-evidence`, `gcp-down` |
 
 **Smoke test.** A quick end-to-end check: one confirmed and one cancelled order, plus their emails. Prints `SMOKE OK`.
 
 **Docker Compose.** The day-1 way to run the same services without Kubernetes (`make up`). It shares host port 8080 with the kind cluster, so never run both at once.
+
+---
+
+## 14. Google Cloud and Terraform
+
+Day 5 (see [ADR 0011](adr/0011-gcp-gke-cloud-sql.md) and the [day-5 tour](day5-tour.md)). These exist only during a `make gcp-up` run.
+
+**Budget alert.**
+- **What it is:** a billing rule that emails you when spending reaches a share of an amount. It does not stop anything.
+- **In this project:** 20 EUR, thresholds 50, 90 and 100 %, created by hand.
+
+**Cloud SQL.**
+- **What it is:** Google's managed PostgreSQL: Google runs, patches and stores the server.
+- **In this project:** one `db-f1-micro` instance, Postgres 17, with the databases `orders`, `inventory` and `payments` and the user `saga`. Public IP, no authorized networks. Defined in `infra/gcp/cloudsql.tf`.
+
+**Cloud SQL Auth Proxy.**
+- **What it is:** a small program that opens an encrypted, IAM-authorised connection to a Cloud SQL instance and listens locally.
+- **In this project:** a *native sidecar* of `orders`, `inventory` and `payments`, listening on `127.0.0.1:5432`. The chart's `cloudSqlProxy` values switch it on.
+
+**Dataplane V2.** GKE's network layer, based on Cilium. It enforces *NetworkPolicy* on GKE (kindnet does on kind). Set by `datapath_provider = "ADVANCED_DATAPATH"`.
+
+**GCS (Google Cloud Storage) bucket.**
+- **What it is:** object storage; a bucket is a named container for files.
+- **In this project:** holds the Terraform state, private and with *versioning* on. Its name is `TF_STATE_BUCKET`.
+
+**GKE (Google Kubernetes Engine).** Google's managed Kubernetes. *Standard* mode lets you choose the nodes; *zonal* means one zone, so one control plane and no zone redundancy. Here: cluster `order-saga` in `europe-west1-b`.
+
+**GKE Gateway.**
+- **What it is:** the *Gateway API* implemented by GKE: a `Gateway` of a Google class creates a Google Cloud load balancer.
+- **In this project:** class `gke-l7-global-external-managed`, Gateway `shop`, HTTP port 80, plus a `HealthCheckPolicy` pointing the load balancer's health check at `/healthz` on 8080 (`deploy/gcp/gateway/`). The load-balancer resources it creates are not in Terraform state, so `make gcp-down` deletes the Gateway first.
+
+**HealthCheckPolicy.** A GKE custom resource (`networking.gke.io`) that sets the load balancer's health check for a Service. Without it the check requests `/`, which `orders` answers with 404.
+
+**NEG (network endpoint group).** A group of pod IPs the Google load balancer sends traffic to directly, instead of through node ports. The Gateway controller creates them.
+
+**Native sidecar.** An entry in a pod's `initContainers` with `restartPolicy: Always`: it starts before the main containers, keeps running beside them and stops after them. Used for the *Cloud SQL Auth Proxy*.
+
+**Overlay (values overlay).** A second values file layered on a base one. `deploy/gcp/values/<svc>.yaml` is added after `deploy/local/values/<svc>.yaml` on GKE only, so the CI tag bump (which edits only the local files) reaches both clusters.
+
+**Principal (IAM).** Who a permission is granted to. Here, a Kubernetes ServiceAccount named directly as `principal://iam.googleapis.com/.../subject/ns/shop/sa/<svc>`, granted `roles/cloudsql.client`.
+
+**Remote state.** Terraform's state file stored in shared storage (here a *GCS bucket*) instead of on one laptop. It holds the database password, so it is private.
+
+**Spot nodes.** VMs sold at a large discount that Google may reclaim at any time. The three nodes of the pool are spot.
+
+**Terraform.**
+- **What it is:** a tool that makes real infrastructure match files that describe it, and records what it created in a *state* file.
+- **In this project:** the module `infra/gcp/` (VPC, GKE, Cloud SQL, IAM), checked offline by `make tf-check` and applied by `make gcp-up`. `make gcp-down` runs `terraform destroy`.
+
+**Versioning (bucket).** The bucket keeps every older copy of an object, so a corrupted Terraform state can be restored.
+
+**Workload Identity (Federation for GKE).**
+- **What it is:** lets a pod act as a Google identity with no key file. The pod asks the node's GKE metadata server, which answers with a short-lived token for the pod's Kubernetes ServiceAccount; IAM roles can be granted to that ServiceAccount directly.
+- **In this project:** pool `<project>.svc.id.goog`; the proxy gets its credentials this way even though the ServiceAccount token is not mounted. `egress-cloudsql` lets it reach the metadata server (`169.254.169.252:988`).
+

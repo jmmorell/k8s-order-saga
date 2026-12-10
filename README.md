@@ -160,6 +160,26 @@ gh workflow run release.yml --ref main        # release: build, scan, push to GH
 
 To understand every piece, work through the guided tour: [docs/day4-tour.md](docs/day4-tour.md).
 
+## Run on GKE (Google Cloud)
+
+Day 5 runs the same saga once on Google Cloud and then destroys it. Terraform (`infra/gcp/`) creates a VPC, a zonal GKE Standard cluster on three spot nodes and a Cloud SQL Postgres, with its state in a GCS bucket. `make gcp-up` installs the platform and Argo CD on it, and Argo CD deploys the same services from Git, with a small overlay (`deploy/gcp/`). The three database services reach Cloud SQL through a Cloud SQL Auth Proxy sidecar that authenticates with Workload Identity (no key files, no Google service accounts), and `orders` is reachable on a public IP through a GKE Gateway. `make gcp-down` destroys everything and fails unless the project is empty of billable resources. See [ADR 0011](docs/adr/0011-gcp-gke-cloud-sql.md).
+
+This spends money (roughly 0.10 to 0.20 EUR per hour; see the tour) and needs a dedicated GCP project, a state bucket and a budget alert, all set up by hand as the tour describes.
+
+```sh
+export GCP_PROJECT=<project-id> TF_STATE_BUCKET=<bucket>
+ARGOCD_REVISION=<branch> make gcp-up   # terraform apply, platform, Argo CD; safe to re-run (leave the variable out for main)
+make gcp-smoke        # waits for the load balancer, then the same checks as make smoke; prints SMOKE OK
+make gcp-policy-test  # the traffic matrix on GKE (Dataplane V2); prints POLICY OK
+make gcp-evidence     # writes docs/evidence/gcp/*.txt with the project ID redacted
+make gcp-down         # deletes the Gateway, terraform destroy, checks for leftovers; prints GCP CLEAN
+make tf-check         # offline: terraform init -backend=false, fmt -check, validate; prints TF OK
+```
+
+`GCP_DRY_RUN=1` prints the commands of a `gcp-*` target instead of running them. `make gcp-up` switches kubectl's current context to GKE (the scripts always pass `--context`); go back with `kubectl config use-context kind-order-saga`. The project ID and the Cloud SQL instance name are never committed: they come from the environment and reach Argo CD as helm parameters.
+
+To understand every piece, and to run it yourself, work through the guided tour: [docs/day5-tour.md](docs/day5-tour.md).
+
 ## Decisions
 
 | ADR | Decision |
@@ -174,6 +194,7 @@ To understand every piece, work through the guided tour: [docs/day4-tour.md](doc
 | [0008](docs/adr/0008-observability-stack.md) | Observability: OTel Collector, Tempo, Loki, Prometheus and Grafana |
 | [0009](docs/adr/0009-network-policies-and-pod-security.md) | Pod Security Admission and default-deny NetworkPolicies |
 | [0010](docs/adr/0010-gitops-pull-model.md) | GitOps with Argo CD (pull model) |
+| [0011](docs/adr/0011-gcp-gke-cloud-sql.md) | One-off run on GKE with Cloud SQL, created by Terraform |
 
 ## Delivery semantics
 
@@ -243,3 +264,18 @@ Before day 5 starts, the author checks that they own this part:
 - [ ] Make the GHCR packages public if the first pull fails (Package settings → Change visibility)
 - [ ] Explain in own words: `baseline` vs `restricted`, default-deny and why DNS needs an allow, push vs pull deploys, why CI has no cluster credentials, what self-heal does
 - [ ] Read ADRs 0009–0010 and be able to defend them
+
+## Day 5 checkpoint
+
+Before the roadmap continues, the author checks that they own this part:
+
+- [ ] `make tf-check` → `TF OK` (with the expected `remove_default_node_pool` deprecation warning)
+- [ ] Prerequisites done by hand: dedicated project with billing linked, a 20 EUR budget alert (50/90/100 %), a versioned private state bucket, both `gcloud auth login` and `gcloud auth application-default login`
+- [ ] `GCP_PROJECT=... TF_STATE_BUCKET=... ARGOCD_REVISION=day5/gke-terraform make gcp-up`, then `make gcp-up` again (Terraform reports no changes, the services do not restart)
+- [ ] `make gcp-smoke` → `SMOKE OK`, `make gcp-policy-test` → `POLICY OK`
+- [ ] Proxy logs show `ready for new connections`; one trace and the dashboard screenshotted into `docs/evidence/gcp/`
+- [ ] `make gcp-evidence` → `EVIDENCE OK`; read the files, then commit them with the screenshots
+- [ ] `make gcp-down` → `GCP CLEAN`, then `kubectl config use-context kind-order-saga`
+- [ ] Work through [docs/day5-tour.md](docs/day5-tour.md) top to bottom
+- [ ] Explain in own words: Workload Identity and why the proxy works with no ServiceAccount token, native sidecar, why the Gateway is deleted before `terraform destroy`, spot nodes, remote state and why it is a secret
+- [ ] Read ADR 0011 and be able to defend it

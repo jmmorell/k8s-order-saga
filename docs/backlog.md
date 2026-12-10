@@ -91,3 +91,17 @@ Minor findings the task and final reviews raised and deliberately left open, gro
 - A blocked SMTP path dead-letters only after tens of minutes: notifications handles one message at a time with a 10 s dial timeout, and its client buffer holds about 300 messages, so a message's fifth attempt comes round slowly. Emails stop at once; `EventsDeadLettered` is late.
 - After a payments outage of a few minutes, recovery takes about twice as long: payments pulls hundreds of events into its client buffer, handles them one at a time, and those held past the 30 s `AckWait` are redelivered and sleep `PAYMENT_LATENCY_MS` again before the idempotency check (see the payments item above). A smaller pull batch or `MaxAckPending` would bound it.
 - Pre-existing: the API server logs TLS errors calling Envoy Gateway's `envoy-gateway-topology-injector` webhook (`x509: certificate signed by unknown authority`).
+
+## Day 5
+- The node pool uses the default Compute Engine service account with the `cloud-platform` scope; a dedicated service account with minimal roles would narrow it (noted in ADR 0011).
+- `data.google_project.this` depends on the enabled APIs, but `cloudresourcemanager.googleapis.com` is not among them; a fresh project that has it disabled could fail the lookup.
+- `required_version` in `versions.tf` and `TERRAFORM_IMAGE` in `versions.env` are bumped by hand; nothing checks that they agree.
+- The Cloud SQL Auth Proxy has no startup probe, so a service that starts before the proxy listens can restart once; the retry in the database connection hides it.
+- `cloudSqlProxy.instance` is also passed to `notifications` and `loadgen` as a helm parameter; it is unused there.
+- `chart-test` skips the kube-prometheus-stack render when its Helm repository is not added, so CI may never exercise the GCP overlay for it.
+- `chart-test.sh` and `deploy/local/policies/kustomization.yaml` each list the policy files by hand; nothing checks that every `*.yaml` in the directory is listed.
+- `orders-ingress` admits only `35.191.0.0/16` and `130.211.0.0/22` for the load balancer; the global external managed load balancer may probe or proxy from other ranges. Verify on the live run.
+- `gcp-down.sh` aborts if the `HealthCheckPolicy` CRD is missing (for example the cluster never finished its Gateway setup), instead of skipping that deletion.
+- `gcp-evidence.sh` leaves the redacted files in `docs/evidence/gcp/` when its leak check fails; they should be removed.
+- `make grafana`, `make prom`, `make alerts` and `make argocd` are hard-wired to the kind context; on GKE the port-forwards are typed by hand (day-5 tour).
+

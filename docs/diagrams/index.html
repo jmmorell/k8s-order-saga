@@ -279,6 +279,19 @@ const DIAGRAMS = [
   ],
   "after": [],
   "source": "sequenceDiagram\n    autonumber\n    actor Dev as Developer\n    participant GH as GitHub (main)\n    participant CI as ci.yml\n    participant RL as release.yml\n    participant GHCR as GHCR\n    participant A as Argo CD\n    participant K as kind cluster\n\n    Dev->>GH: merge pull request\n    GH->>CI: push to main\n    CI->>CI: lint, test, charts, secrets,<br/>bump-script, actionlint\n    Dev->>RL: gh workflow run release.yml --ref main\n    loop each of the five services\n        RL->>RL: build amd64 + arm64\n        RL->>RL: Trivy: fail on fixable HIGH or CRITICAL\n        RL->>GHCR: push image service:sha (7 hex)\n    end\n    RL->>GH: bump job commits tag in deploy/local/values [skip ci]\n    A->>GH: poll (or Refresh in the UI)\n    A->>A: svc-* OutOfSync, then sync\n    A->>K: apply Deployments with the new tag\n    K->>GHCR: pull images\n    K->>K: rolling update, old pod kept until new is Ready\n    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 600 s.<br/>Fix: git revert the bump and push.\n"
+ },
+ {
+  "num": 12,
+  "title": "GCP deployment: GKE and Cloud SQL",
+  "titleHtml": "GCP deployment: GKE and Cloud SQL",
+  "file": "12-gcp-deployment-gke-and-cloud-sql.mmd",
+  "before": [
+   "<p>Day 5 runs the same workload once on Google Cloud. Terraform creates the infrastructure; <code>make gcp-up<\/code> installs the platform; Argo CD deploys the workload from Git, as on kind. The three database services reach Cloud SQL through an Auth Proxy sidecar that authenticates with Workload Identity. The Gateway and its load balancer are created by the GKE controller, not by Terraform, which is why <code>make gcp-down<\/code> deletes the Gateway before <code>terraform destroy<\/code>. Details: <a href=\"../adr/0011-gcp-gke-cloud-sql.md\">ADR 0011<\/a>.<\/p>"
+  ],
+  "after": [
+   "<p>The Gateway controller also creates the forwarding rule, backend services and NEGs behind <code>lb<\/code>; Terraform does not know them. The proxy sidecar exists on <code>inventory<\/code> and <code>payments<\/code> too. NetworkPolicy <code>egress-cloudsql<\/code> allows the sidecars out to Cloud SQL (3307), the Admin API (443) and the metadata server; <code>orders-ingress<\/code> admits Google's load-balancer and health-check ranges.<\/p>"
+  ],
+  "source": "flowchart TB\n    tf[\"Terraform<br/>infra/gcp, state in GCS\"]\n    up[\"make gcp-up<br/>Helm, kubectl\"]\n    subgraph gcp[\"Google Cloud project\"]\n        vpc[\"VPC + subnet\"]\n        sql[(\"Cloud SQL<br/>Postgres 17\")]\n        iam[\"IAM: cloudsql.client<br/>for the 3 ServiceAccounts\"]\n        lb[\"Load balancer<br/>public IP :80\"]\n        subgraph gke[\"GKE zonal cluster, 3 spot nodes\"]\n            gw[\"Gateway shop<br/>+ HTTPRoute\"]\n            subgraph shop[\"ns shop\"]\n                orders[\"orders\"]\n                proxy[\"Auth Proxy sidecar<br/>127.0.0.1:5432\"]\n            end\n            subgraph plat[\"ns platform, observability, argocd\"]\n                nats[\"NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD\"]\n            end\n            meta[\"GKE metadata server<br/>Workload Identity\"]\n        end\n    end\n    git[\"GitHub\"]\n    user[\"curl from the Internet\"]\n\n    tf -->|\"creates\"| vpc & sql & iam & gke\n    up -->|\"installs platform, gateway,<br/>root Application\"| gke\n    git -->|\"Argo CD pulls\"| shop\n    user -->|\"HTTP /orders\"| lb\n    lb -->|\"NEG, health check /healthz\"| gw\n    gw --> orders\n    orders --- proxy\n    proxy -->|\"token request\"| meta\n    meta -.->|\"checked against\"| iam\n    proxy -->|\"TLS, port 3307\"| sql\n"
  }
 ];
 

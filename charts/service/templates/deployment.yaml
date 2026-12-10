@@ -24,6 +24,26 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- if .Values.cloudSqlProxy.enabled }}
+      initContainers:
+        - name: cloud-sql-proxy
+          image: {{ .Values.cloudSqlProxy.image | quote }}
+          restartPolicy: Always
+          args:
+            - "--port=5432"
+            - "--address=127.0.0.1"
+            - {{ required "cloudSqlProxy.instance is required when cloudSqlProxy.enabled (<project>:<region>:<instance>)" .Values.cloudSqlProxy.instance | quote }}
+          resources:
+            {{- toYaml .Values.cloudSqlProxy.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+      {{- end }}
       containers:
         - name: {{ .Release.Name }}
           image: "{{ required "image.repository is required (set it in the values file, e.g. k8s-order-saga/<service>)" .Values.image.repository }}:{{ .Values.image.tag }}"

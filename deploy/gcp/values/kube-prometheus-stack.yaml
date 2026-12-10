@@ -1,0 +1,19 @@
+# GKE overlay (ADR 0011), applied after deploy/local/values/kube-prometheus-stack.yaml. GKE runs
+# the control plane outside the cluster, so Prometheus cannot scrape these components and the
+# rules built on their metrics would only fire or stay empty.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false

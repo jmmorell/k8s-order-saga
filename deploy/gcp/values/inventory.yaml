@@ -1,0 +1,8 @@
+# GKE overlay (ADR 0011): only what differs from deploy/local/values/inventory.yaml. The database is
+# Cloud SQL, reached through the Auth Proxy sidecar on 127.0.0.1; the password is the same
+# POSTGRES_PASSWORD Secret key, now the password of the Cloud SQL user saga.
+cloudSqlProxy:
+  enabled: true
+
+env:
+  DATABASE_URL: postgres://saga:$(POSTGRES_PASSWORD)@127.0.0.1:5432/inventory?sslmode=disable&pool_max_conns=4

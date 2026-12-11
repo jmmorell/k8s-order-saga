@@ -1,0 +1,65 @@
+$ proxy_logs
+--- orders
+Found 2 pods, using pod/orders-767669b95-sth5v
+2026/12/11 10:24:55 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:45766
+2026/12/11 10:25:03 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.1.16:36386->10.30.0.10:53: i/o timeout
+2026/12/11 10:25:04 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:45934
+2026/12/11 10:25:34 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:25:35 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:44280
+2026/12/11 10:26:05 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:26:06 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:49748
+2026/12/11 10:26:14 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.1.16:33745->10.30.0.10:53: i/o timeout
+2026/12/11 10:26:15 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:37616
+2026/12/11 10:26:26 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:52516
+2026/12/11 10:26:35 [<project>:europe-west1:order-saga-c453] client closed the connection
+2026/12/11 10:26:36 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:54034
+2026/12/11 10:26:36 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:54042
+2026/12/11 10:26:36 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:54046
+2026/12/11 10:30:35 cloudsqlconn: built-in metrics export failed for <project>:order-saga-c453: rpc error: code = PermissionDenied desc = Permission monitoring.timeSeries.create denied (or the resource may not exist).. To fix, grant roles/monitoring.metricWriter on project <project> to principal <project>.svc.id.goog. To turn built-in metrics off, run the proxy with --enable-builtin-metrics=false. Retries back off exponentially up to 1h0m0s; further failures are reported via the debug logger only.
+2026/12/11 10:57:26 [<project>:europe-west1:order-saga-c453] client closed the connection
+2026/12/11 10:58:26 [<project>:europe-west1:order-saga-c453] client closed the connection
+2026/12/11 11:26:37 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:56296
+2026/12/11 11:26:37 [<project>:europe-west1:order-saga-c453] client closed the connection
+2026/12/11 11:26:37 [<project>:europe-west1:order-saga-c453] client closed the connection
+--- inventory
+2026/12/11 10:25:00 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:40474
+2026/12/11 10:25:30 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:25:31 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:55806
+2026/12/11 10:26:01 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:26:02 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:39180
+2026/12/11 10:26:10 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.2.14:35328->10.30.0.10:53: i/o timeout
+2026/12/11 10:26:11 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:54168
+2026/12/11 10:26:25 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:36900
+2026/12/11 10:26:42 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:26:42 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context canceled
+2026/12/11 10:26:43 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:58948
+2026/12/11 10:27:13 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:27:14 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:50372
+2026/12/11 10:27:22 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.2.14:41311->10.30.0.10:53: i/o timeout
+2026/12/11 10:27:23 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:50392
+2026/12/11 10:27:49 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:38032
+2026/12/11 10:28:48 cloudsqlconn: built-in metrics export failed for <project>:order-saga-c453: rpc error: code = PermissionDenied desc = Permission monitoring.timeSeries.create denied (or the resource may not exist).. To fix, grant roles/monitoring.metricWriter on project <project> to principal <project>.svc.id.goog. To turn built-in metrics off, run the proxy with --enable-builtin-metrics=false. Retries back off exponentially up to 1h0m0s; further failures are reported via the debug logger only.
+2026/12/11 11:27:49 [<project>:europe-west1:order-saga-c453] client closed the connection
+2026/12/11 11:27:49 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:52418
+2026/12/11 11:27:49 [<project>:europe-west1:order-saga-c453] client closed the connection
+--- payments
+2026/12/11 10:24:53 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:58018
+2026/12/11 10:25:00 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.2.12:33111->10.30.0.10:53: i/o timeout
+2026/12/11 10:25:01 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:40490
+2026/12/11 10:25:31 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com: i/o timeout
+2026/12/11 10:25:32 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:55812
+2026/12/11 10:26:02 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:26:03 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:39186
+2026/12/11 10:26:11 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.2.12:44429->10.30.0.10:53: i/o timeout
+2026/12/11 10:26:12 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:54180
+2026/12/11 10:26:24 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:36894
+2026/12/11 10:26:42 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:26:42 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context canceled
+2026/12/11 10:26:43 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:58962
+2026/12/11 10:27:13 [<project>:europe-west1:order-saga-c453] failed to connect to instance: context deadline exceeded
+2026/12/11 10:27:14 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:50386
+2026/12/11 10:27:22 [<project>:europe-west1:order-saga-c453] failed to connect to instance: failed to get instance: refresh error: failed to get instance metadata (connection name = "<project>:europe-west1:order-saga-c453"): Get "https://sqladmin.googleapis.com/sql/v1beta4/projects/<project>/instances/order-saga-c453/connectSettings?alt=json&prettyPrint=false": dial tcp: lookup sqladmin.googleapis.com on 10.30.0.10:53: read udp 10.20.2.12:34630->10.30.0.10:53: i/o timeout
+2026/12/11 10:27:23 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:50396
+2026/12/11 10:28:48 cloudsqlconn: built-in metrics export failed for <project>:order-saga-c453: rpc error: code = PermissionDenied desc = Permission monitoring.timeSeries.create denied (or the resource may not exist).. To fix, grant roles/monitoring.metricWriter on project <project> to principal <project>.svc.id.goog. To turn built-in metrics off, run the proxy with --enable-builtin-metrics=false. Retries back off exponentially up to 1h0m0s; further failures are reported via the debug logger only.
+2026/12/11 11:27:48 [<project>:europe-west1:order-saga-c453] client closed the connection
+2026/12/11 11:27:48 [<project>:europe-west1:order-saga-c453] Accepted connection from 127.0.0.1:52406

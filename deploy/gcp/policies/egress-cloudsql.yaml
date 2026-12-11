@@ -1,0 +1,29 @@
+# The Cloud SQL Auth Proxy sidecar of orders, inventory and payments: the instance (TCP 3307) and
+# the Admin API (TCP 443), both on public addresses (RFC 1918 excluded), and the GKE metadata
+# server, which hands the proxy its Workload Identity credentials.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-cloudsql
+  namespace: shop
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: [orders, inventory, payments]}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {protocol: TCP, port: 3307}
+        - {protocol: TCP, port: 443}
+    - to:
+        - ipBlock: {cidr: 169.254.169.252/32}
+      ports:
+        - {protocol: TCP, port: 988}
+    - to:
+        - ipBlock: {cidr: 169.254.169.254/32}
+      ports:
+        - {protocol: TCP, port: 80}

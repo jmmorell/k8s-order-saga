@@ -17,6 +17,7 @@ This file is the source. `make diagrams` extracts each diagram to `docs/diagrams
 9. [Bootstrap: what `make local-up` installs, in order](#9-bootstrap-what-make-local-up-installs-in-order)
 10. [GitOps: the Argo CD app-of-apps](#10-gitops-the-argo-cd-app-of-apps)
 11. [Release path: from a commit to a rollout](#11-release-path-from-a-commit-to-a-rollout)
+12. [GCP deployment: GKE and Cloud SQL](#12-gcp-deployment-gke-and-cloud-sql)
 
 ---
 
@@ -435,3 +436,45 @@ sequenceDiagram
     K->>K: rolling update, old pod kept until new is Ready
     Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 600 s.<br/>Fix: git revert the bump and push.
 ```
+
+## 12. GCP deployment: GKE and Cloud SQL
+
+Day 5 runs the same workload once on Google Cloud. Terraform creates the infrastructure; `make gcp-up` installs the platform; Argo CD deploys the workload from Git, as on kind. The three database services reach Cloud SQL through an Auth Proxy sidecar that authenticates with Workload Identity. The Gateway and its load balancer are created by the GKE controller, not by Terraform, which is why `make gcp-down` deletes the Gateway before `terraform destroy`. Details: [ADR 0011](adr/0011-gcp-gke-cloud-sql.md).
+
+```mermaid
+flowchart TB
+    tf["Terraform<br/>infra/gcp, state in GCS"]
+    up["make gcp-up<br/>Helm, kubectl"]
+    subgraph gcp["Google Cloud project"]
+        vpc["VPC + subnet"]
+        sql[("Cloud SQL<br/>Postgres 17")]
+        iam["IAM: cloudsql.client<br/>for the 3 ServiceAccounts"]
+        lb["Load balancer<br/>public IP :80"]
+        subgraph gke["GKE zonal cluster, 3 spot nodes"]
+            gw["Gateway shop<br/>+ HTTPRoute"]
+            subgraph shop["ns shop"]
+                orders["orders"]
+                proxy["Auth Proxy sidecar<br/>127.0.0.1:5432"]
+            end
+            subgraph plat["ns platform, observability, argocd"]
+                nats["NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD"]
+            end
+            meta["GKE metadata server<br/>Workload Identity"]
+        end
+    end
+    git["GitHub"]
+    user["curl from the Internet"]
+
+    tf -->|"creates"| vpc & sql & iam & gke
+    up -->|"installs platform, gateway,<br/>root Application"| gke
+    git -->|"Argo CD pulls"| shop
+    user -->|"HTTP /orders"| lb
+    lb -->|"NEG, health check /healthz"| gw
+    gw --> orders
+    orders --- proxy
+    proxy -->|"token request"| meta
+    meta -.->|"checked against"| iam
+    proxy -->|"TLS, port 3307"| sql
+```
+
+The Gateway controller also creates the forwarding rule, backend services and NEGs behind `lb`; Terraform does not know them. The proxy sidecar exists on `inventory` and `payments` too. NetworkPolicy `egress-cloudsql` allows the sidecars out to Cloud SQL (3307), the Admin API (443) and the metadata server; `orders-ingress` admits Google's load-balancer and health-check ranges.

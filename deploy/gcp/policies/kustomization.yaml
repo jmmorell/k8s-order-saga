@@ -1,0 +1,15 @@
+# NetworkPolicies on GKE (ADR 0011): every policy of deploy/local/policies, plus the Google load
+# balancer ranges on orders-ingress, egress-cloudsql in place of egress-postgres, and DNS egress
+# to the node-local-dns pods.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../local/policies
+  - egress-cloudsql.yaml
+patches:
+  - path: patches/orders-ingress-lb.yaml
+    target: {kind: NetworkPolicy, name: orders-ingress, namespace: shop}
+  - path: patches/delete-egress-postgres.yaml
+    target: {kind: NetworkPolicy, name: egress-postgres, namespace: shop}
+  - path: patches/dns-node-local.yaml
+    target: {kind: NetworkPolicy, name: allow-dns-egress}

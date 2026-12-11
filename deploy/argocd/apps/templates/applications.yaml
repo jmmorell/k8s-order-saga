@@ -10,12 +10,12 @@ them. The finalizer deletes an Application's resources when the Application itse
       prune: true
       selfHeal: true
 {{- end }}
-{{- range .Values.services }}
+{{- range $svc := .Values.services }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: svc-{{ . }}
+  name: svc-{{ $svc }}
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
@@ -26,9 +26,18 @@ spec:
     targetRevision: {{ $.Values.revision | quote }}
     path: charts/service
     helm:
-      releaseName: {{ . }}
+      releaseName: {{ $svc }}
       valueFiles:
-        - ../../deploy/local/values/{{ . }}.yaml
+        - ../../deploy/local/values/{{ $svc }}.yaml
+        {{- with $.Values.valuesOverlay }}
+        - ../../{{ . }}/{{ $svc }}.yaml
+      ignoreMissingValueFiles: true
+        {{- end }}
+        {{- with $.Values.cloudSqlInstance }}
+      parameters:
+        - name: cloudSqlProxy.instance
+          value: {{ . | quote }}
+        {{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: shop
@@ -70,7 +79,7 @@ spec:
   source:
     repoURL: {{ .Values.repoURL }}
     targetRevision: {{ .Values.revision | quote }}
-    path: deploy/local/policies
+    path: {{ .Values.policiesPath }}
   destination:
     server: https://kubernetes.default.svc
 {{- include "apps.syncPolicy" . }}

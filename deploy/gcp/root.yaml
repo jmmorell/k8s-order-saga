@@ -1,0 +1,32 @@
+# The root of the app-of-apps on GKE (ADR 0011): like deploy/argocd/root.yaml, plus the GCP
+# overlay. scripts/gcp-up.sh applies this file with REVISION replaced by the git revision to
+# track and CLOUDSQL_INSTANCE by the instance connection name (terraform output
+# instance_connection_name).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jmmorell/k8s-order-saga.git
+    targetRevision: REVISION
+    path: deploy/argocd/apps
+    helm:
+      parameters:
+        - name: revision
+          value: REVISION
+        - name: valuesOverlay
+          value: deploy/gcp/values
+        - name: policiesPath
+          value: deploy/gcp/policies
+        - name: cloudSqlInstance
+          value: CLOUDSQL_INSTANCE
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

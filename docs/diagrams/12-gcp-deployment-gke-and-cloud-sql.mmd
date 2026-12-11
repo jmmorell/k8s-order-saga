@@ -1,0 +1,33 @@
+flowchart TB
+    tf["Terraform<br/>infra/gcp, state in GCS"]
+    up["make gcp-up<br/>Helm, kubectl"]
+    subgraph gcp["Google Cloud project"]
+        vpc["VPC + subnet"]
+        sql[("Cloud SQL<br/>Postgres 17")]
+        iam["IAM: cloudsql.client<br/>for the 3 ServiceAccounts"]
+        lb["Load balancer<br/>public IP :80"]
+        subgraph gke["GKE zonal cluster, 3 spot nodes"]
+            gw["Gateway shop<br/>+ HTTPRoute"]
+            subgraph shop["ns shop"]
+                orders["orders"]
+                proxy["Auth Proxy sidecar<br/>127.0.0.1:5432"]
+            end
+            subgraph plat["ns platform, observability, argocd"]
+                nats["NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD"]
+            end
+            meta["GKE metadata server<br/>Workload Identity"]
+        end
+    end
+    git["GitHub"]
+    user["curl from the Internet"]
+
+    tf -->|"creates"| vpc & sql & iam & gke
+    up -->|"installs platform, gateway,<br/>root Application"| gke
+    git -->|"Argo CD pulls"| shop
+    user -->|"HTTP /orders"| lb
+    lb -->|"NEG, health check /healthz"| gw
+    gw --> orders
+    orders --- proxy
+    proxy -->|"token request"| meta
+    meta -.->|"checked against"| iam
+    proxy -->|"TLS, port 3307"| sql

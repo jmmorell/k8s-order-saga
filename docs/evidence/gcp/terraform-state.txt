@@ -1,0 +1,20 @@
+$ terraform -chdir=infra/gcp state list
+data.google_project.this
+google_compute_network.vpc
+google_compute_subnetwork.nodes
+google_container_cluster.this
+google_container_node_pool.pool
+google_project_iam_member.cloudsql_client["inventory"]
+google_project_iam_member.cloudsql_client["orders"]
+google_project_iam_member.cloudsql_client["payments"]
+google_project_service.api["cloudresourcemanager"]
+google_project_service.api["compute"]
+google_project_service.api["container"]
+google_project_service.api["sqladmin"]
+google_sql_database.db["inventory"]
+google_sql_database.db["orders"]
+google_sql_database.db["payments"]
+google_sql_database_instance.this
+google_sql_user.saga
+random_id.sql
+random_password.db

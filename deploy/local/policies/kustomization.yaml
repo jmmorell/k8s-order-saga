@@ -1,0 +1,9 @@
+# Lets deploy/gcp/policies reuse these files: kustomize refuses plain files outside its root but
+# accepts a directory that is itself a kustomization. Argo CD renders the same objects as before.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - shop.yaml
+  - platform.yaml
+  - observability.yaml
+  - argocd.yaml

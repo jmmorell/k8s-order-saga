@@ -1,0 +1,9 @@
+$ kubectl --context gke_<project>_europe-west1-b_order-saga -n shop get gateway,httproute,healthcheckpolicy -o wide
+NAME                                     CLASS                            ADDRESS         PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/shop   gke-l7-global-external-managed   8.232.175.155   True         80m
+
+NAME                                         HOSTNAMES   AGE
+httproute.gateway.networking.k8s.io/orders               80m
+
+NAME                                         AGE
+healthcheckpolicy.networking.gke.io/orders   80m

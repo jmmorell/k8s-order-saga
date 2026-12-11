@@ -9,6 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=../deploy/local/versions.env
 source deploy/local/versions.env
+# shellcheck source=lib/cluster.sh
+source scripts/lib/cluster.sh
 
 CLUSTER=order-saga
 CTX="kind-${CLUSTER}"
@@ -94,42 +96,25 @@ ensure_postgres_secret() {
   fi
 }
 
-# Creates Secret grafana-admin (keys admin-user, admin-password) in observability, only if it is
-# absent; never prints the password.
-ensure_grafana_secret() {
-  echo "==> ensuring grafana-admin secret"
-  "${K[@]}" -n observability get secret grafana-admin >/dev/null 2>&1 && return
-  "${K[@]}" -n observability create secret generic grafana-admin \
-    --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -hex 16)" >/dev/null
-}
-
 ensure_secrets() {
   ensure_postgres_secret
   ensure_grafana_secret
 }
 
-# The NATS PodMonitor needs the Prometheus Operator CRDs, which kube-prometheus-stack installs
-# after the platform. Until they exist NATS is installed without it, and install_observability
-# installs NATS again once they do.
-install_nats() {
-  local podmonitor=false
-  "${K[@]}" get crd podmonitors.monitoring.coreos.com >/dev/null 2>&1 && podmonitor=true
-  echo "==> installing nats chart $NATS_CHART_VERSION (PodMonitor: $podmonitor)"
-  helm repo add nats https://nats-io.github.io/k8s/helm/charts/ --force-update >/dev/null
-  helm upgrade --install nats nats/nats --version "$NATS_CHART_VERSION" \
-    --kube-context "$CTX" -n platform -f deploy/local/values/nats.yaml \
-    --set promExporter.podMonitor.enabled="$podmonitor"
-}
-
-install_platform() {
-  echo "==> installing postgres and mailpit"
+install_postgres() {
+  echo "==> installing postgres"
   # serviceName is immutable: a cluster from before postgres-headless existed needs the
   # StatefulSet recreated. --cascade=orphan keeps the pod and the PVC, so the data survives.
   if [ "$("${K[@]}" -n platform get statefulset postgres -o jsonpath='{.spec.serviceName}' 2>/dev/null)" = postgres ]; then
     echo "==> recreating the postgres StatefulSet (serviceName changed); pod and data are kept"
     "${K[@]}" -n platform delete statefulset postgres --cascade=orphan
   fi
-  "${K[@]}" apply -f deploy/local/platform/postgres.yaml -f deploy/local/platform/mailpit.yaml
+  "${K[@]}" apply -f deploy/local/platform/postgres.yaml
+}
+
+install_platform() {
+  install_postgres
+  install_mailpit
   install_nats
 }
 
@@ -138,51 +123,6 @@ wait_platform() {
   "${K[@]}" -n platform rollout status statefulset/postgres --timeout=180s
   "${K[@]}" -n platform rollout status statefulset/nats --timeout=180s
   "${K[@]}" -n platform rollout status deployment/mailpit --timeout=180s
-}
-
-# Runs before the services are installed, so their first spans and metrics have somewhere to go.
-# The namespace itself comes from apply_namespaces (ensure_grafana_secret needs it earlier).
-install_observability() {
-  echo "==> installing metrics-server chart $METRICS_SERVER_CHART_VERSION"
-  helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ --force-update >/dev/null
-  helm upgrade --install metrics-server metrics-server/metrics-server \
-    --version "$METRICS_SERVER_CHART_VERSION" --kube-context "$CTX" -n kube-system \
-    -f deploy/local/values/metrics-server.yaml
-  echo "==> installing kube-prometheus-stack chart $KUBE_PROMETHEUS_STACK_VERSION"
-  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update >/dev/null
-  helm upgrade --install kps prometheus-community/kube-prometheus-stack \
-    --version "$KUBE_PROMETHEUS_STACK_VERSION" --kube-context "$CTX" -n observability \
-    -f deploy/local/values/kube-prometheus-stack.yaml
-  if ! "${K[@]}" -n platform get podmonitor nats >/dev/null 2>&1; then
-    install_nats
-  fi
-  echo "==> installing tempo chart $TEMPO_CHART_VERSION"
-  helm repo add grafana-community https://grafana-community.github.io/helm-charts --force-update >/dev/null
-  helm upgrade --install tempo grafana-community/tempo --version "$TEMPO_CHART_VERSION" \
-    --kube-context "$CTX" -n observability -f deploy/local/values/tempo.yaml
-  echo "==> installing loki chart $LOKI_CHART_VERSION"
-  helm upgrade --install loki grafana-community/loki --version "$LOKI_CHART_VERSION" \
-    --kube-context "$CTX" -n observability -f deploy/local/values/loki.yaml
-  echo "==> installing opentelemetry-collector chart $OTEL_COLLECTOR_CHART_VERSION"
-  helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts --force-update >/dev/null
-  helm upgrade --install otel-collector open-telemetry/opentelemetry-collector \
-    --version "$OTEL_COLLECTOR_CHART_VERSION" --kube-context "$CTX" -n observability \
-    -f deploy/local/values/otel-collector.yaml
-
-  echo "==> waiting for the observability stack"
-  "${K[@]}" -n kube-system rollout status deployment/metrics-server --timeout=180s
-  local d
-  for d in kps-operator kps-kube-state-metrics kps-grafana otel-collector; do
-    "${K[@]}" -n observability rollout status "deployment/$d" --timeout=300s
-  done
-  "${K[@]}" -n observability rollout status statefulset/tempo --timeout=180s
-  "${K[@]}" -n observability rollout status statefulset/loki --timeout=180s
-  # The operator creates these StatefulSets asynchronously; wait on the custom resources instead.
-  "${K[@]}" -n observability wait --for=condition=Available prometheus/kps-prometheus --timeout=300s
-  "${K[@]}" -n observability wait --for=condition=Available alertmanager/kps-alertmanager --timeout=300s
-  "${K[@]}" -n platform rollout status statefulset/nats --timeout=180s
-  # charts/saga-observability (dashboard, SLO, alerts) is Argo CD's; it needs the PrometheusRule
-  # CRD installed above.
 }
 
 install_gateway() {
@@ -238,55 +178,12 @@ build_and_load_images() {
   kind load docker-image --name "$CLUSTER" "${images[@]}"
 }
 
-# Argo CD itself is bootstrap, installed here with Helm; the workload is Argo CD's (ADR 0010).
-# Its UI is reached with make argocd (port-forward); the Service stays ClusterIP.
-install_argocd() {
-  echo "==> installing argo-cd chart $ARGOCD_CHART_VERSION"
-  helm repo add argo https://argoproj.github.io/argo-helm --force-update >/dev/null
-  helm upgrade --install argocd argo/argo-cd --version "$ARGOCD_CHART_VERSION" \
-    --kube-context "$CTX" -n argocd -f deploy/local/values/argo-cd.yaml
-  local d
-  for d in argocd-redis argocd-repo-server argocd-server; do
-    "${K[@]}" -n argocd rollout status "deployment/$d" --timeout=180s
-  done
-  "${K[@]}" -n argocd rollout status statefulset/argocd-application-controller --timeout=180s
-}
-
 # The root Application, tracking ARGOCD_REVISION: its own targetRevision and the revision value it
 # passes to deploy/argocd/apps, so every child Application tracks the same revision.
 apply_root_app() {
   echo "==> applying the root Application (revision $ARGOCD_REVISION)"
   sed -E "s#^( *(targetRevision|value): )main\$#\1${ARGOCD_REVISION}#" deploy/argocd/root.yaml |
     "${K[@]}" apply -f -
-}
-
-# Waits until root and the Applications it renders are all Synced and Healthy. A service opens its
-# HTTP port only after Postgres and NATS answer, and its startup probe gives it up to 2 minutes.
-wait_apps() {
-  echo "==> waiting for the Argo CD Applications (Synced and Healthy)"
-  local want=$((1 + ${#SERVICES[@]} + 2)) deadline=$((SECONDS + 300)) status ok=0
-  while :; do
-    status=$("${K[@]}" -n argocd get applications.argoproj.io \
-      -o jsonpath='{range .items[*]}{.metadata.name} {.status.sync.status} {.status.health.status}{"\n"}{end}')
-    # Three polls in a row: right after a sync an Application can read Synced before the
-    # controller has compared it again.
-    if [ "$(grep -c ' Synced Healthy$' <<<"$status")" -eq "$want" ] &&
-      [ "$(grep -c . <<<"$status")" -eq "$want" ]; then
-      ok=$((ok + 1))
-    else
-      ok=0
-    fi
-    if [ "$ok" -ge 3 ]; then
-      echo "    $want Applications Synced and Healthy"
-      return
-    fi
-    if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "Applications not Synced and Healthy after 300 s:" >&2
-      echo "$status" >&2
-      exit 1
-    fi
-    sleep 5
-  done
 }
 
 if [ "${1:-}" = reload ]; then

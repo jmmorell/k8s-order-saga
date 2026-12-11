@@ -11,3 +11,12 @@ services:
   - payments
   - notifications
   - loadgen
+
+# GCP overlay (ADR 0011), set by deploy/gcp/root.yaml; empty or default on kind.
+# valuesOverlay: repo path of a directory of <service>.yaml files added after the local values
+# of each service (missing files are ignored). policiesPath: directory of the policies
+# Application. cloudSqlInstance: <project>:<region>:<instance>, passed to every service as the
+# helm parameter cloudSqlProxy.instance.
+valuesOverlay: ""
+policiesPath: deploy/local/policies
+cloudSqlInstance: ""

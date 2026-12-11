@@ -1,0 +1,8 @@
+$ scripts/gcp-smoke.sh
+==> checking prerequisites
+==> waiting for 2xx from orders through the load balancer (http://8.232.175.155)
+    orders answers through the load balancer
+attempt 1: order 32d2caa3-2c2b-4701-8d6f-5f8eec7e6652 CONFIRMED
+order 8ae5dcd0-d4d0-41ec-a353-18ba01181d36 CANCELLED
+Mailpit has both emails
+SMOKE OK

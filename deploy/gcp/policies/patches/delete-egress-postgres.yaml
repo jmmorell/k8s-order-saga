@@ -1,0 +1,7 @@
+# Postgres runs in Cloud SQL on GKE; egress-cloudsql replaces this policy.
+$patch: delete
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-postgres
+  namespace: shop

@@ -29,3 +29,18 @@ resources:
     memory: 128Mi
 
 terminationGracePeriodSeconds: 30
+
+# Cloud SQL Auth Proxy as a native sidecar (initContainer with restartPolicy: Always), used on GKE
+# (ADR 0011). It listens on 127.0.0.1:5432 and authenticates through Workload Identity. The image
+# is the same reference as CLOUD_SQL_PROXY_IMAGE in deploy/local/versions.env (chart-test checks).
+cloudSqlProxy:
+  enabled: false
+  instance: "" # <project>:<region>:<instance>, required when enabled
+  image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.2@sha256:e2f76afa419dafa07229fdfe7dfaf5814f68c6e4b82658669ef187d90c9c55d0
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 64Mi

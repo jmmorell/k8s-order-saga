@@ -259,7 +259,7 @@ tests:
               severity: warning
               team: saga
             exp_annotations:
-              summary: "Rollout of orders has made no progress for 180 s; old pods are still serving"
+              summary: "Rollout of orders has passed its progress deadline (180 s by default); old pods are still serving"
 
   - interval: 1m
     input_series:

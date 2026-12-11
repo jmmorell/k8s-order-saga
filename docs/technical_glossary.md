@@ -662,7 +662,7 @@ Day 5 (see [ADR 0011](adr/0011-gcp-gke-cloud-sql.md) and the [day-5 tour](day5-t
 
 **Blameless.** A style of postmortem that describes what the system and the process did, not who made a mistake. The fix is then a change to the system (a check, an alert, a runbook), not to a person.
 
-**MTTD / MTTR.** Mean time to detect (from the break until something notices, for example the first alert email) and mean time to recover (from the break until service is back). In the drills each is measured once, from the author's notes and the evidence.
+**MTTD / MTTR.** Mean time to detect: the time the alert is FIRING (Prometheus `activeAt` plus the rule's `for`; the email is later because of Alertmanager grouping) minus the time Argo CD synced the break commit. Mean time to recover: the time the workload is healthy again (Argo CD `Healthy`, SLO back or rollout complete, from the evidence) minus the revert push time. In the drills each is measured once, from the evidence and the author's notes.
 
 **Progress deadline (`progressDeadlineSeconds`).**
 - **What it is:** how long a Deployment's rollout may go without progress before Kubernetes sets `Progressing=False` with reason `ProgressDeadlineExceeded`. It does not stop or undo the rollout; the old pods keep serving.

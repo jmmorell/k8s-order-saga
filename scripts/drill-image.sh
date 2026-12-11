@@ -60,5 +60,5 @@ echo "image.tag = \"$tag\" in $values"
 echo
 echo "Next, to roll it out through Argo CD:"
 echo "  git add $values"
-echo "  git commit -m 'drill: roll out $svc $tag'"
+echo "  git commit -m 'chore($svc): roll out $tag'"
 echo "  git push"

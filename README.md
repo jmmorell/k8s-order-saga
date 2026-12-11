@@ -193,6 +193,8 @@ make drill-evidence DRILL=<name> PHASE=during
 make drill-evidence DRILL=<name> PHASE=after
 ```
 
+The drills use the branch `day6/drills` while it exists; after the merge, any drill branch works the same way with `ARGOCD_REVISION=<branch>`.
+
 To run the drills, work through the guided tour: [docs/day6-tour.md](docs/day6-tour.md).
 
 ### Postmortems
@@ -310,6 +312,7 @@ Before the roadmap continues, the author checks that they own this part:
 
 - [ ] `ARGOCD_REVISION=day6/drills make local-up`, all eight Argo CD Applications `Synced` and `Healthy`, and `make policy-test` → `POLICY OK` (KEDA's probes included)
 - [ ] Work through [docs/day6-tour.md](docs/day6-tour.md) top to bottom: the payment outage, the bad rollout, KEDA under load, and the worker-node loss, with a notes file for each drill
+- [ ] After the pull request merges, `make local-up` (no `ARGOCD_REVISION`) so Argo CD tracks `main` again; otherwise every Application errors once `day6/drills` is deleted
 - [ ] After the drills, `git diff main -- deploy/local/values internal/orders` shows only the KEDA changes (`keda.yaml`, `nats.yaml`, `payments.yaml`), and `git grep -n -e 'drill-[0-9a-f]' -e 'FAILURE_RATE: "1"' -- deploy` finds nothing
 - [ ] Review every line of the three postmortems, especially Root cause and Follow-ups, and replace every `TODO(author)`
 - [ ] Explain in own words: why Git is the only lever, what `progressDeadlineSeconds` does and why `SagaRolloutStuck` is needed, why both old `orders` pods keep serving, why compensation keeps stock consistent, what consumer lag is and why KEDA scales down slowly, why a StatefulSet pod does not move off a lost node, blameless, MTTD and MTTR

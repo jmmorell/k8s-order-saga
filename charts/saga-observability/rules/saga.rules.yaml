@@ -81,4 +81,4 @@ groups:
           severity: warning
           team: saga
         annotations:
-          summary: "Rollout of {{ $labels.deployment }} has made no progress for 180 s; old pods are still serving"
+          summary: "Rollout of {{ $labels.deployment }} has passed its progress deadline (180 s by default); old pods are still serving"

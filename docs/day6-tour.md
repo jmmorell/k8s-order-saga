@@ -9,7 +9,7 @@ Some commands run forever (port-forwards, `-w` watches). Run those in a **second
 ## A few words first
 
 - A **postmortem** is a written account of an incident, made afterwards: what happened, how it was noticed, why it happened and what changes. **Blameless** means it describes what the system and the process did, never who made a mistake; people made reasonable choices with the information they had, and the fix is in the process.
-- **MTTD** (mean time to detect) is how long a problem lasts before somebody or something notices it. **MTTR** (mean time to recover) is how long until service is back. In a drill you measure both once, from your own timeline: the break to the first alert email, and the break to the all-clear.
+- **MTTD** (mean time to detect) is how long a problem lasts before somebody or something notices it. **MTTR** (mean time to recover) is how long until service is back. In a drill you measure both once. **Time to detect (MTTD)** is the time the alert is FIRING (Prometheus `activeAt` plus the rule's `for`, equivalently the FIRING state time in `*-alerts.txt`; the email is later because of Alertmanager grouping) minus the time Argo CD synced the break commit. **Time to recover (MTTR)** is the time the workload is healthy again (Argo CD `Healthy`, the SLO back, or the rollout complete, from the evidence) minus the time you pushed the revert. [`docs/postmortems/TEMPLATE.md`](postmortems/TEMPLATE.md) says which file gives each timestamp.
 - A **progress deadline** (`progressDeadlineSeconds`, 180 here) is how long a Deployment may go without making progress during a rollout before Kubernetes marks it `Progressing=False`. A stalled rollout does not stop or undo anything by itself: the old pods keep serving. The deadline only turns the stall into something an alert can see.
 - **KEDA** is a Kubernetes add-on that scales Deployments on the state of an external system. You declare a **ScaledObject**, which names a Deployment and a **trigger**; KEDA creates and drives a HorizontalPodAutoscaler for it. Here the trigger is the **consumer lag** of `payments`: the number of messages JetStream holds for that durable consumer that it has not yet processed (see [ADR 0012](adr/0012-keda-autoscaling-on-nats-lag.md)).
 - Argo CD **self-heal** reverts any change made to a managed object outside Git, so Git is the only way to change the workload.
@@ -130,7 +130,7 @@ promq 'ALERTS{alertname="PaymentErrorRateHigh"}'
 
 Repeat them every minute or so. You should see the ratio climb from about `0.1` towards `1` (the 5-minute window slowly fills with failures), no alert for about the first minute, then a line with `'alertstate': 'pending'` once the ratio passes `0.25`, and about five minutes later `'alertstate': 'firing'`. Write a note at each change.
 
-**Why about 7 minutes from the push to the email.** About one minute for the ratio to cross 0.25 (loadgen sends about two orders a second, but the rate is averaged over five minutes), then the rule's `for: 5m` before it fires, then Alertmanager's 30-second `group_wait` before it sends. This is your MTTD for this failure, and it is a design choice: a shorter `for` pages faster and flaps more.
+**Why about 7 minutes from the push to the email.** About one minute for the ratio to cross 0.25 (loadgen sends about two orders a second, but the rate is averaged over five minutes), then the rule's `for: 5m` before it fires, then Alertmanager's 30-second `group_wait` before it sends. The alert is FIRING about 6 minutes after the sync (before `group_wait`); that gap is your MTTD for this failure, and it is a design choice: a shorter `for` pages faster and flaps more.
 
 ```bash
 mails PaymentErrorRateHigh
@@ -142,7 +142,7 @@ You should see one line like `<time in UTC> [FIRING:1] PaymentErrorRateHigh (obs
 make drill-evidence DRILL=payment-outage PHASE=during
 ```
 
-You should see `==> docs/evidence/drills/payment-outage (during)` and `==> 9 files in docs/evidence/drills/payment-outage`: apps, rollout, events, nodes, alerts, metrics, emails, git and, because KEDA is installed, scaledobjects. Each file starts with a `# <UTC time> <command>` line.
+You should see `==> docs/evidence/drills/payment-outage (during)` and `==> 9 files in docs/evidence/drills/payment-outage`: apps, rollout, events, nodes, alerts, metrics, emails, git and, because KEDA is installed, scaledobjects. Each file starts with a `# <UTC time> <command>` line. `events` covers all namespaces with absolute UTC times (creation, first, last and event time; `<nil>` means that kind of event does not set that column), `nodes` adds each node's conditions with `lastTransitionTime`, and `alerts` has both the `ALERTS` series and Prometheus's own alert list with `activeAt`.
 
 **Find a cancelled order in Tempo.** Open Grafana in another terminal with `make grafana` (it prints the command that reads the admin password), then in **Explore** pick **Tempo**, choose **TraceQL**, and run:
 
@@ -177,7 +177,7 @@ You should see `deployment "payments" successfully rolled out`. (`git revert HEA
 mails PaymentErrorRateHigh
 ```
 
-Run it every minute or two until you see two lines, the second `[RESOLVED:1] PaymentErrorRateHigh ...`. Write the note with the email time: your MTTR runs from the break commit to here. Then:
+Run it every minute or two until you see two lines, the second `[RESOLVED:1] PaymentErrorRateHigh ...`. Write the note with the email time, and take the time `payments` is healthy again from the evidence (the SLO ratio back near 1, Argo CD `Healthy`): your MTTR runs from the revert push to that moment, not to the email. Then:
 
 ```bash
 make drill-evidence DRILL=payment-outage PHASE=after
@@ -320,7 +320,7 @@ kubectl --context kind-order-saga -n argocd annotate application svc-orders argo
 kubectl --context kind-order-saga -n shop rollout status deploy/orders
 ```
 
-You should see `deployment "orders" successfully rolled out`. The old tag `c07e0ca` is still on the nodes from before, so no image is pulled and the rollout completes in seconds. Then the alert resolves, and the RESOLVED email comes (a minute or two):
+You should see `deployment "orders" successfully rolled out`. The old tag `c07e0ca` is still on the nodes from before, so no image is pulled and the rollout completes in seconds. Then the alert resolves, and the RESOLVED email comes (up to about 5 minutes, the `group_interval`):
 
 ```bash
 promq 'ALERTS{alertname="SagaRolloutStuck"}'
@@ -355,10 +355,10 @@ note "start of the KEDA demonstration"
 kubectl --context kind-order-saga -n shop get scaledobject/payments hpa/keda-hpa-payments deploy/payments
 ```
 
-You should see the ScaledObject `READY True`, `ACTIVE False` (nothing to scale), the HPA at `0/10 (avg)` with 1 replica, and the Deployment at `1/1`. Start two watches in two more terminals (Ctrl-C stops each). The first shows the scaling:
+You should see the ScaledObject `READY True`, `ACTIVE False` (nothing to scale), the HPA at `0/10 (avg)` with 1 replica, and the Deployment at `1/1`. Start two watches in two more terminals (Ctrl-C stops each). The first shows the scaling (the HPA's `REPLICAS` column follows the Deployment):
 
 ```bash
-kubectl --context kind-order-saga -n shop get hpa/keda-hpa-payments deploy/payments -w
+kubectl --context kind-order-saga -n shop get hpa/keda-hpa-payments -w
 ```
 
 The second shows the lag at the source: a port-forward to NATS's monitoring port, and a loop that prints the `payments` consumer's pending count on `INVENTORY` every five seconds:
@@ -406,7 +406,7 @@ note "pushed the revert $(git rev-parse --short HEAD)"
 kubectl --context kind-order-saga -n argocd annotate application svc-payments argocd.argoproj.io/refresh=hard --overwrite
 ```
 
-You should see the lag fall to `0` within about a minute (the backlog drains quickly at 200 ms per payment), and then **nothing happens for minutes**. Scale-down is slow on purpose: the HPA keeps its highest recommendation of the last 300 seconds (the default scale-down stabilisation window) so that a brief dip in load does not remove capacity that is needed again a minute later. Measured on kind, from 3 replicas it took 5 minutes 41 seconds to return to 1. `cooldownPeriod: 60` does not apply here: KEDA uses it only for scaling to and from zero, and the minimum is 1. Wait for it, and stop the three watches with Ctrl-C when `payments` is back at `1/1`.
+You should see the lag fall to `0` within about a minute (the backlog drains quickly at 200 ms per payment), and then **nothing happens for minutes**. Scale-down is slow on purpose: the HPA keeps its highest recommendation of the last 300 seconds (the default scale-down stabilisation window) so that a brief dip in load does not remove capacity that is needed again a minute later. Measured on kind, from 3 replicas it took 5 minutes 41 seconds to return to 1. `cooldownPeriod: 60` does not apply here: KEDA uses it only for scaling to and from zero, and the minimum is 1. Wait for it, and stop the watches with Ctrl-C when the HPA shows `REPLICAS` back at `1`.
 
 ```bash
 make drill-evidence DRILL=keda PHASE=after
@@ -483,7 +483,7 @@ After about six minutes, take the snapshot:
 make drill-evidence DRILL=node-loss PHASE=during
 ```
 
-If the lost node ran Prometheus or Mailpit, this script stops early (it cannot reach what it needs and says so); the files written before it stopped (apps, rollout, events, nodes) are still evidence, and the notes cover the rest. Now bring the node back:
+If the lost node ran Prometheus or Mailpit, the script cannot reach it: the affected files (`alerts` and `metrics`, or `emails`) contain `(unreachable: ...)`, every other file is still written, and the script exits with status 1. That is itself evidence (what you could not see during the failure), and the notes cover the rest. Now bring the node back:
 
 ```bash
 docker start "$NODE"
@@ -590,7 +590,7 @@ You should see, in order:
 3. All eight Applications `Synced` and `Healthy`, with `payments` at one replica.
 4. `kind-order-saga`.
 
-Stop the port-forwards in your terminals with Ctrl-C. Then read the drafts when they arrive, and see the [day-6 checkpoint in the README](../README.md#day-6-checkpoint).
+Stop the port-forwards in your terminals with Ctrl-C. After the pull request merges, run `make local-up` (without `ARGOCD_REVISION`) so Argo CD tracks `main` again; otherwise every Application shows an error once the branch `day6/drills` is deleted. Then read the drafts when they arrive, and see the [day-6 checkpoint in the README](../README.md#day-6-checkpoint).
 
 ## Going further
 

@@ -21,12 +21,13 @@ Evidence: `*-metrics.txt` (payments, inventory, completed orders, `saga:slo_good
 ## Timeline (UTC)
 
 One line per event, `HH:MM:SS` UTC, oldest first: the break commit and push, the first symptom, the alert, the email, the diagnosis, the revert, the recovery.
-Evidence: `*-events.txt`, `*-emails.txt`, `*-apps.txt`, `*-rollout.txt`, `*-git.txt` and `git log --format='%h %cI %s'`.
+Evidence: `*-events.txt` (all namespaces, absolute UTC times), `*-emails.txt`, `*-alerts.txt` (`activeAt`), `*-nodes.txt` (condition transition times), `*-apps.txt`, `*-rollout.txt`, `*-git.txt` and `git log --format='%h %cI %s'`.
 
 ## Detection
 
 How the problem was noticed: which alert fired, how long after the break, whether the email arrived, and what no alert caught.
-Evidence: `*-alerts.txt`, `*-emails.txt` (Created time of each FIRING and RESOLVED mail).
+**Time to detect (MTTD)** = the time the alert is FIRING (Prometheus `activeAt` plus the rule's `for`, equivalently the FIRING state time; the email time is later because of Alertmanager grouping) minus the time Argo CD synced the break commit. State it in minutes and seconds.
+Evidence: `*-alerts.txt` (`activeAt` of each alert), `*-apps.txt`, `*-events.txt` and `*-git.txt` (when Argo CD synced the break commit), `*-emails.txt` (Created time of each FIRING and RESOLVED mail, for the delay after FIRING).
 
 ## Root cause
 
@@ -36,7 +37,8 @@ Evidence: `*-git.txt`, `git show <commit>`, `*-rollout.txt`, `*-events.txt`.
 ## Resolution
 
 What was done to restore service, in order, and why it worked (for a Git-driven drill: the revert commits and Argo CD syncing them).
-Evidence: `*-git.txt`, `*-apps.txt` (sync status and revision), the `after-*` files.
+**Time to recover (MTTR)** = the time the workload is healthy again (Argo CD `Healthy`, the SLO ratio back, or the rollout complete) minus the revert push time. State it in minutes and seconds.
+Evidence: `*-git.txt` (revert commit time), `*-apps.txt` and `*-metrics.txt` (healthy again), `*-events.txt` and `*-rollout.txt` (rollout complete), the `after-*` files.
 
 ## What went well / badly
 

@@ -442,6 +442,8 @@ You should see `Forwarding from 127.0.0.1:8025 -> 8025`. `http://localhost:8025`
 
 ### Exercise: the payment-outage drill
 
+> **Since day 6:** the GitOps version of this drill (commit `PAYMENT_FAILURE_RATE: "1"`, push, revert) is section 1 of the [day-6 tour](day6-tour.md); it replaces the Helm and `kubectl` commands below, which Argo CD no longer allows.
+
 Make every payment fail, watch the alert go pending, fire and arrive by email, then fix it and watch it resolve. It takes about 15 minutes; keep `make prom` running in one terminal and Mailpit's port-forward in another.
 
 Break payments (Helm upgrades the release with one value changed and rolls the pod):

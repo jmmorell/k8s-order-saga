@@ -180,6 +180,27 @@ make tf-check         # offline: terraform init -backend=false, fmt -check, vali
 
 To understand every piece, and to run it yourself, work through the guided tour: [docs/day5-tour.md](docs/day5-tour.md).
 
+## Failure drills and autoscaling (day 6)
+
+Day 6 breaks the saga on purpose and writes down what happened. Three drills run on kind, each as a Git commit that Argo CD applies (Git is the only way to change the workload): a payment outage (`PAYMENT_FAILURE_RATE=1`, the alert and compensation), a bad rollout (a new `orders` pod that never becomes Ready, caught by `progressDeadlineSeconds` and the `SagaRolloutStuck` alert) and the loss of a worker node. Each leaves evidence under `docs/evidence/drills/` and a blameless postmortem. KEDA scales `payments` on the lag of its NATS consumer, shown under load. See [ADR 0012](docs/adr/0012-keda-autoscaling-on-nats-lag.md).
+
+```sh
+git switch day6/drills && ARGOCD_REVISION=day6/drills make local-up   # the cluster follows the drill branch
+make drill-image SVC=orders      # build the checked-out code as drill-<sha>, kind-load it (never pushed), point the values file at it
+make drill-evidence DRILL=<name> PHASE=during   # snapshot apps, rollout, events, nodes, alerts, metrics, emails, git into docs/evidence/drills/<name>/
+make drill-evidence DRILL=<name> PHASE=after
+```
+
+To run the drills, work through the guided tour: [docs/day6-tour.md](docs/day6-tour.md).
+
+### Postmortems
+
+Written from the drills' evidence with [`docs/postmortems/TEMPLATE.md`](docs/postmortems/TEMPLATE.md). Drafts until the author has reviewed them:
+
+- `docs/postmortems/0001-payment-outage.md` (draft)
+- `docs/postmortems/0002-bad-rollout.md` (draft)
+- `docs/postmortems/0003-node-loss.md` (draft)
+
 ## Decisions
 
 | ADR | Decision |
@@ -280,3 +301,14 @@ Before the roadmap continues, the author checks that they own this part:
 - [ ] Work through [docs/day5-tour.md](docs/day5-tour.md) top to bottom
 - [ ] Explain in own words: Workload Identity and why the proxy works with no ServiceAccount token, native sidecar, why the Gateway is deleted before `terraform destroy`, spot nodes, remote state and why it is a secret
 - [ ] Read ADR 0011 and be able to defend it
+
+## Day 6 checkpoint
+
+Before the roadmap continues, the author checks that they own this part:
+
+- [ ] `ARGOCD_REVISION=day6/drills make local-up`, all eight Argo CD Applications `Synced` and `Healthy`, and `make policy-test` → `POLICY OK` (KEDA's probes included)
+- [ ] Work through [docs/day6-tour.md](docs/day6-tour.md) top to bottom: the payment outage, the bad rollout, KEDA under load, and the worker-node loss, with a notes file for each drill
+- [ ] After the drills, `git diff main -- deploy/local/values internal/orders` shows only the KEDA changes (`keda.yaml`, `nats.yaml`, `payments.yaml`), and `git grep -n -e 'drill-[0-9a-f]' -e 'FAILURE_RATE: "1"' -- deploy` finds nothing
+- [ ] Review every line of the three postmortems, especially Root cause and Follow-ups, and replace every `TODO(author)`
+- [ ] Explain in own words: why Git is the only lever, what `progressDeadlineSeconds` does and why `SagaRolloutStuck` is needed, why both old `orders` pods keep serving, why compensation keeps stock consistent, what consumer lag is and why KEDA scales down slowly, why a StatefulSet pod does not move off a lost node, blameless, MTTD and MTTR
+- [ ] Read ADR 0012 and be able to defend it

@@ -102,3 +102,10 @@ Minor findings the task and final reviews raised and deliberately left open, gro
 - `orders-ingress` admits only `35.191.0.0/16` and `130.211.0.0/22` for the load balancer; the global external managed load balancer may probe or proxy from other ranges. Verify on the live run.
 - `make grafana`, `make prom`, `make alerts` and `make argocd` are hard-wired to the kind context; on GKE the port-forwards are typed by hand (day-5 tour).
 
+## Day 6
+- `scripts/drill-image.sh` repeats the `image.repository` awk of `scripts/local-up.sh`, which cannot be sourced; extract a shared helper.
+- `scripts/drill-evidence.sh` uses the fixed ports 19090 and 18025 without checking that they are free, and a rerun for the same phase appends to the files instead of replacing them.
+- `scripts/policy-test.sh` hard-codes KEDA's external metric name `s0-nats-jetstream-INVENTORY`; read it from the HPA instead.
+- Nothing runs shellcheck on `scripts/` in CI.
+- The `keda.yaml` policy admits ingress on 6443 and 9443 from any in-cluster source, because the API server is host-network and cannot be selected; the same trade-off as the Prometheus Operator webhook.
+- KEDA is installed on GKE by `gcp-up` but was not exercised live (ADR 0012).

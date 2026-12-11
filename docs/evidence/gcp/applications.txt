@@ -1,0 +1,10 @@
+$ kubectl --context gke_<project>_europe-west1-b_order-saga -n argocd get applications.argoproj.io
+NAME                 SYNC STATUS   HEALTH STATUS
+policies             Synced        Healthy
+root                 Synced        Healthy
+saga-observability   Synced        Healthy
+svc-inventory        Synced        Healthy
+svc-loadgen          Synced        Healthy
+svc-notifications    Synced        Healthy
+svc-orders           Synced        Healthy
+svc-payments         Synced        Healthy

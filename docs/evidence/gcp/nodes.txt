@@ -1,0 +1,5 @@
+$ kubectl --context gke_<project>_europe-west1-b_order-saga get nodes -o wide
+NAME                                STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP     OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME
+gke-order-saga-pool-99fc21e3-2zbk   Ready    <none>   83m   v1.36.4-gke.2377003   10.10.0.6     34.78.108.203   Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+gke-order-saga-pool-99fc21e3-c6r5   Ready    <none>   83m   v1.36.4-gke.2377003   10.10.0.4     34.52.152.68    Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+gke-order-saga-pool-99fc21e3-n1wj   Ready    <none>   83m   v1.36.4-gke.2377003   10.10.0.5     34.76.199.181   Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7

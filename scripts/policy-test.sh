@@ -203,10 +203,13 @@ done
 
 # The API server runs on the host network, so no probe pod can stand in for it: call through it.
 echo "== the API server reaches KEDA"
-# The external metrics API is served by keda-operator-metrics-apiserver (pod port 6443).
-"${K[@]}" get --raw /apis/external.metrics.k8s.io/v1beta1 >/dev/null ||
+# The API server keeps its connections to both open, and kindnet filters only new connections:
+# deleting a policy shows here only once the KEDA pods restart.
+# The external metrics API is served by keda-operator-metrics-apiserver (pod port 6443); ask it
+# for payments' lag, the same call the HPA makes.
+"${K[@]}" get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/shop/s0-nats-jetstream-INVENTORY?labelSelector=scaledobject.keda.sh%2Fname%3Dpayments" >/dev/null ||
   fail "the API server cannot reach KEDA's metrics API server"
-echo "ok   external.metrics.k8s.io answers"
+echo "ok   external.metrics.k8s.io answers with payments' consumer lag"
 # Only the admission webhook (pod port 9443) rejects duplicate trigger names. Its failurePolicy
 # is Ignore: were the webhook unreachable, the dry run would time out and then be admitted.
 out=$("${K[@]}" -n shop create --dry-run=server -f - 2>&1 <<'EOF'

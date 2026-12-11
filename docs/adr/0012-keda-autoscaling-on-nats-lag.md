@@ -23,7 +23,7 @@ A payment is I/O-bound: while it waits on the gateway the pod burns almost no CP
 
 ### Only `payments`
 
-`payments` is the only step with an artificial, tunable delay and the only one that falls behind under the load generator. `inventory` and `notifications` drain their consumers faster than `loadgen` fills them; `orders` serves HTTP and already runs two replicas. Scaling only where lag appears keeps the drill readable: one ScaledObject, one cause. The chart supports `keda` for any service; turning it on elsewhere is a values change.
+`payments` is the only step with an artificial, tunable delay and the only one that falls behind under the load generator. `inventory` and `notifications` have no artificial delay and keep up with `loadgen`; `orders` serves HTTP and already runs two replicas. Scaling only where lag appears keeps the drill readable: one ScaledObject, one cause. The chart supports `keda` for any service; turning it on elsewhere is a values change.
 
 ### Replicas and Argo CD
 

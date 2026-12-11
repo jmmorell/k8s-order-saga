@@ -58,6 +58,11 @@ MSG
 delete_cluster_resources() {
   echo "==> deleting the gateway (the load balancer and its NEGs go with it)"
   "${K[@]}" -n shop delete httproute/orders gateway/shop --ignore-not-found --wait --timeout=600s
+  # The Gateway controller annotates Service orders with cloud.google.com/neg and does not remove
+  # it, so the NEG controller keeps the NEG; dropping the annotation lets it delete the NEG.
+  if dry || "${K[@]}" -n shop get service/orders >/dev/null 2>&1; then
+    "${K[@]}" -n shop annotate service/orders cloud.google.com/neg-
+  fi
   # The HealthCheckPolicy CRD exists only once GKE's Gateway setup finished; without it, skip.
   local resources
   resources=$("${K[@]}" api-resources -o name)

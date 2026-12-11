@@ -1,0 +1,11 @@
+# GKE runs NodeLocal DNSCache: Dataplane V2 hands a pod's queries to the kube-dns ClusterIP to the
+# node-local-dns pod on the same node, so DNS egress must admit those pods as well as kube-dns.
+- op: add
+  path: /spec/egress/0/to/-
+  value:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: kube-system
+    podSelector:
+      matchLabels:
+        k8s-app: node-local-dns

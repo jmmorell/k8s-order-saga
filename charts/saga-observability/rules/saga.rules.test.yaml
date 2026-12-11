@@ -243,3 +243,39 @@ tests:
             value: 2
           - labels: 'saga:orders_completed:rate5m{status="cancelled", reason="payment_failed"}'
             value: 0.5
+
+  # A Deployment in shop whose Progressing condition turned false (progressDeadlineSeconds
+  # exceeded) for 3 minutes: SagaRolloutStuck fires. At 0 (progressing) it is silent.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_condition{namespace="shop", deployment="orders", condition="Progressing", status="false"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SagaRolloutStuck
+        exp_alerts:
+          - exp_labels:
+              deployment: orders
+              severity: warning
+              team: saga
+            exp_annotations:
+              summary: "Rollout of orders has made no progress for 180 s; old pods are still serving"
+
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_condition{namespace="shop", deployment="orders", condition="Progressing", status="false"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SagaRolloutStuck
+        exp_alerts: []
+
+  # Only the shop namespace is watched.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_condition{namespace="other", deployment="orders", condition="Progressing", status="false"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SagaRolloutStuck
+        exp_alerts: []

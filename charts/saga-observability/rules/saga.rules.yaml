@@ -72,3 +72,13 @@ groups:
           team: saga
         annotations:
           summary: "{{ $value }} order(s) stuck in PENDING"
+      # progressDeadlineSeconds (180 s in charts/service) marks a stalled rollout Progressing=false;
+      # the old pods keep serving, so nothing else notices.
+      - alert: SagaRolloutStuck
+        expr: max by (deployment) (kube_deployment_status_condition{namespace="shop",condition="Progressing",status="false"}) > 0
+        for: 1m
+        labels:
+          severity: warning
+          team: saga
+        annotations:
+          summary: "Rollout of {{ $labels.deployment }} has made no progress for 180 s; old pods are still serving"

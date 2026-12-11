@@ -6,6 +6,7 @@ metadata:
     {{- include "service.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds }}
   selector:
     matchLabels:
       {{- include "service.selectorLabels" . | nindent 6 }}

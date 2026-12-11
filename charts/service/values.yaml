@@ -30,6 +30,9 @@ resources:
 
 terminationGracePeriodSeconds: 30
 
+# Argo CD and SagaRolloutStuck see a stalled rollout after this many seconds.
+progressDeadlineSeconds: 180
+
 # Cloud SQL Auth Proxy as a native sidecar (initContainer with restartPolicy: Always), used on GKE
 # (ADR 0011). It listens on 127.0.0.1:5432 and authenticates through Workload Identity. The image
 # is the same reference as CLOUD_SQL_PROXY_IMAGE in deploy/local/versions.env (chart-test checks).

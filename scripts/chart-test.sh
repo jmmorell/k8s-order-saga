@@ -73,6 +73,10 @@ done
 orders=$(render orders)
 expect orders "replicas: 2" "$orders"
 
+# A stalled rollout is reported after progressDeadlineSeconds (default 180, overridable).
+expect orders "progressDeadlineSeconds: 180" "$orders"
+expect orders "progressDeadlineSeconds: 60" "$(render orders --set progressDeadlineSeconds=60)"
+
 pw=$(awk '/- name: POSTGRES_PASSWORD/ {print NR; exit}' <<<"$orders")
 db=$(awk '/- name: DATABASE_URL/ {print NR; exit}' <<<"$orders")
 [ -n "$pw" ] && [ -n "$db" ] || fail "orders: POSTGRES_PASSWORD or DATABASE_URL env entry missing"

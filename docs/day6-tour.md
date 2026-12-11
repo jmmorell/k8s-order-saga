@@ -40,14 +40,16 @@ kubectl --context kind-order-saga -n argocd annotate application <app> argocd.ar
 
 You should see `application.argoproj.io/<app> annotated`, and the change is picked up within seconds. Without `ARGOCD_REVISION=day6/drills` on `make local-up`, the cluster follows `main`, which does not have your drill commits; section 6 starts with that.
 
-**Two terminals stay open for the whole tour**, each with a tunnel:
+**Two more terminals stay open for the whole tour**, each with a tunnel; Ctrl-C stops each. In terminal 2, Prometheus on `http://localhost:9090`:
 
 ```bash
-make prom    # terminal 2: Prometheus on http://localhost:9090, Ctrl-C stops it
+make prom
 ```
 
+In terminal 3, Mailpit on `http://localhost:8025`:
+
 ```bash
-kubectl --context kind-order-saga -n platform port-forward svc/mailpit 8025:8025   # terminal 3: Mailpit on http://localhost:8025, Ctrl-C stops it
+kubectl --context kind-order-saga -n platform port-forward svc/mailpit 8025:8025
 ```
 
 You should see `Forwarding from 127.0.0.1:9090 -> 9090` and `Forwarding from 127.0.0.1:8025 -> 8025`. In your main terminal define two helpers (they exist only in this shell, so define them again in a new one):
@@ -438,8 +440,10 @@ You should see every pod on `order-saga-worker` or `order-saga-worker2`, and two
 
 Choose the node (`order-saga-worker` or `order-saga-worker2`) and write down why (for example: "the one with postgres and nats, to see the saga fail", or "the one with Prometheus, to see what happens when monitoring is the casualty"):
 
+(Use `order-saga-worker2` instead if you prefer: set `NODE=order-saga-worker2` in the next block.)
+
 ```bash
-NODE=order-saga-worker   # or order-saga-worker2
+NODE=order-saga-worker
 note "predictions written; chosen node $NODE because: <your reason>"
 ```
 

@@ -184,10 +184,12 @@ To understand every piece, and to run it yourself, work through the guided tour:
 
 Day 6 breaks the saga on purpose and writes down what happened. Three drills run on kind, each as a Git commit that Argo CD applies (Git is the only way to change the workload): a payment outage (`PAYMENT_FAILURE_RATE=1`, the alert and compensation), a bad rollout (a new `orders` pod that never becomes Ready, caught by `progressDeadlineSeconds` and the `SagaRolloutStuck` alert) and the loss of a worker node. Each leaves evidence under `docs/evidence/drills/` and a blameless postmortem. KEDA scales `payments` on the lag of its NATS consumer, shown under load. See [ADR 0012](docs/adr/0012-keda-autoscaling-on-nats-lag.md).
 
+The first line makes the cluster follow the drill branch, the second builds the checked-out code as `drill-<sha>` and kind-loads it (never pushed), and `make drill-evidence` snapshots apps, rollout, events, nodes, alerts, metrics, emails and git into `docs/evidence/drills/<name>/`.
+
 ```sh
-git switch day6/drills && ARGOCD_REVISION=day6/drills make local-up   # the cluster follows the drill branch
-make drill-image SVC=orders      # build the checked-out code as drill-<sha>, kind-load it (never pushed), point the values file at it
-make drill-evidence DRILL=<name> PHASE=during   # snapshot apps, rollout, events, nodes, alerts, metrics, emails, git into docs/evidence/drills/<name>/
+git switch day6/drills && ARGOCD_REVISION=day6/drills make local-up
+make drill-image SVC=orders
+make drill-evidence DRILL=<name> PHASE=during
 make drill-evidence DRILL=<name> PHASE=after
 ```
 

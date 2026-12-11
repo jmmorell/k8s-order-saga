@@ -35,11 +35,13 @@ Nothing here is automated, on purpose: it is account setup, and some of it costs
 ```bash
 brew install --cask gcloud-cli
 gcloud components install gke-gcloud-auth-plugin
+echo 'export PATH="$(brew --prefix)/share/google-cloud-sdk/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
 brew install hashicorp/tap/terraform
 gcloud --version; gke-gcloud-auth-plugin --version; terraform version
 ```
 
-`kubectl` cannot talk to a GKE cluster without `gke-gcloud-auth-plugin` (the kubeconfig entry that `get-credentials` writes calls it for a token), and the Homebrew cask does not install it. Every `gcp-*` script checks for it.
+`kubectl` cannot talk to a GKE cluster without `gke-gcloud-auth-plugin` (the kubeconfig entry that `get-credentials` writes calls it for a token), and the Homebrew cask does not install it. The cask links only `gcloud`, `bq` and `gsutil` into Homebrew's `bin`; the plugin lands in the SDK's own `bin` folder, which is why the `PATH` line is needed. Every `gcp-*` script checks for it.
 
 `terraform version` must show 1.17 or a newer 1.x: the module requires `~> 1.17`. (The offline check `make tf-check` runs the exact version pinned in `TERRAFORM_IMAGE`.)
 

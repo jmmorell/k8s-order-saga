@@ -26,7 +26,7 @@ for svc in $services; do
   helm lint --strict "$chart" -f "deploy/local/values/$svc.yaml"
 
   out=$(render "$svc")
-  kubeconform -strict -summary <<<"$out"
+  kubeconform -strict -summary -skip ScaledObject <<<"$out" # no ScaledObject schema offline
 
   for s in "readOnlyRootFilesystem: true" "runAsNonRoot: true" \
     "allowPrivilegeEscalation: false" "startupProbe:" "livenessProbe:" "readinessProbe:" \
@@ -77,6 +77,28 @@ expect orders "replicas: 2" "$orders"
 expect orders "progressDeadlineSeconds: 180" "$orders"
 expect orders "progressDeadlineSeconds: 60" "$(render orders --set progressDeadlineSeconds=60)"
 
+# KEDA (ADR 0012): payments scales on its NATS consumer lag; with a ScaledObject the Deployment
+# carries no replicas, so Argo CD and KEDA do not fight over it. orders keeps a fixed count.
+echo "== keda"
+payments=$(render payments)
+# No ScaledObject schema offline; its fields are asserted below.
+kubeconform -strict -summary -skip ScaledObject <<<"$payments"
+so=$(ruby -ryaml -e '
+  docs = YAML.load_stream($stdin.read).select { |d| d }
+  sos = docs.select { |d| d["kind"] == "ScaledObject" }
+  abort "#{sos.size} ScaledObjects" unless sos.size == 1
+  s = sos[0]["spec"]; t = s["triggers"]
+  abort "#{t.size} triggers" unless t.size == 1
+  m = t[0]["metadata"]
+  d = docs.find { |x| x["kind"] == "Deployment" }
+  puts [s["scaleTargetRef"]["name"], s["minReplicaCount"], s["maxReplicaCount"], s["pollingInterval"],
+        s["cooldownPeriod"], t[0]["type"], m["natsServerMonitoringEndpoint"], m["account"], m["stream"],
+        m["consumer"], m["lagThreshold"].inspect, d["spec"].key?("replicas")].join(" ")' <<<"$payments") ||
+  fail "payments: ScaledObject: $so"
+[ "$so" = 'payments 1 3 10 60 nats-jetstream nats.platform.svc.cluster.local:8222 $G INVENTORY payments "10" false' ] ||
+  fail "payments: unexpected ScaledObject or Deployment replicas: $so"
+if grep -qF -- "kind: ScaledObject" <<<"$orders"; then fail "orders: ScaledObject rendered without keda.enabled"; fi
+
 pw=$(awk '/- name: POSTGRES_PASSWORD/ {print NR; exit}' <<<"$orders")
 db=$(awk '/- name: DATABASE_URL/ {print NR; exit}' <<<"$orders")
 [ -n "$pw" ] && [ -n "$db" ] || fail "orders: POSTGRES_PASSWORD or DATABASE_URL env entry missing"
@@ -116,7 +138,7 @@ expect orders "@127.0.0.1:5432/orders?sslmode=disable&pool_max_conns=4" "$gcpout
 for svc in inventory payments; do
   o=$(helm template "$svc" "$chart" --namespace shop -f "deploy/local/values/$svc.yaml" -f "$gcp/$svc.yaml" \
     --set cloudSqlProxy.instance=p:r:i)
-  kubeconform -strict -summary <<<"$o"
+  kubeconform -strict -summary -skip ScaledObject <<<"$o"
   expect "$svc" "- name: cloud-sql-proxy" "$o"
   expect "$svc" "@127.0.0.1:5432/$svc?sslmode=disable&pool_max_conns=4" "$o"
 done
@@ -259,7 +281,7 @@ kubeconform -strict -summary -skip Gateway,HTTPRoute,HealthCheckPolicy \
   deploy/gcp/gateway/gateway.yaml deploy/gcp/gateway/healthcheckpolicy.yaml deploy/local/gateway/httproute.yaml
 # Every local policy stays, except egress-postgres, which egress-cloudsql replaces.
 want=$({ ruby -ryaml -e 'ARGV.each { |f| YAML.load_stream(File.read(f)).each { |d| puts "#{d["metadata"]["namespace"]}/#{d["metadata"]["name"]}" if d } }' \
-  deploy/local/policies/{shop,platform,observability,argocd}.yaml |
+  deploy/local/policies/{shop,platform,observability,argocd,keda}.yaml |
   grep -vxF shop/egress-postgres; echo shop/egress-cloudsql; } | sort)
 got=$(ruby -ryaml -e 'YAML.load_stream($stdin.read).each { |d| puts "#{d["metadata"]["namespace"]}/#{d["metadata"]["name"]}" if d }' <<<"$pol" | sort)
 [ "$want" = "$got" ] || fail "gcp policies: names differ from the local ones:"$'\n'"$(diff <(echo "$want") <(echo "$got"))"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Creates the kind cluster and installs NATS, Postgres, Mailpit, the observability stack, Envoy
-# Gateway and Argo CD, then hands the workload (the five services, saga-observability and the
+# Creates the kind cluster and installs NATS, Postgres, Mailpit, KEDA, the observability stack,
+# Envoy Gateway and Argo CD, then hands the workload (the five services, saga-observability and the
 # NetworkPolicies) to Argo CD's app-of-apps (ADR 0010). ARGOCD_REVISION (default main) is the Git
 # revision Argo CD tracks. Safe to re-run. 'local-up.sh reload' only rebuilds and restarts the
 # services.
@@ -214,6 +214,7 @@ check_no_helm_workload
 apply_namespaces
 ensure_secrets
 install_platform
+install_keda
 wait_platform
 install_observability
 install_gateway

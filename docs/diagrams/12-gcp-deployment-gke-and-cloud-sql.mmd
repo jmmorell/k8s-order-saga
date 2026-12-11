@@ -12,8 +12,8 @@ flowchart TB
                 orders["orders"]
                 proxy["Auth Proxy sidecar<br/>127.0.0.1:5432"]
             end
-            subgraph plat["ns platform, observability, argocd"]
-                nats["NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD"]
+            subgraph plat["ns platform, observability, argocd, keda"]
+                nats["NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD, KEDA"]
             end
             meta["GKE metadata server<br/>Workload Identity"]
         end

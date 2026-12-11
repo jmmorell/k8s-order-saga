@@ -1,0 +1,19 @@
+{{- if .Values.keda.enabled }}
+# KEDA scales the Deployment between minReplicaCount and maxReplicaCount (ADR 0012); the
+# Deployment then omits spec.replicas, so Argo CD's self-heal never resets KEDA's count.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "service.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ .Release.Name }}
+  minReplicaCount: {{ .Values.keda.minReplicaCount }}
+  maxReplicaCount: {{ .Values.keda.maxReplicaCount }}
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
+  triggers:
+    {{- required "keda.triggers is required when keda.enabled" .Values.keda.triggers | toYaml | nindent 4 }}
+{{- end }}

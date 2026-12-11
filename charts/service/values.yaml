@@ -3,6 +3,7 @@ image:
   tag: dev
   pullPolicy: IfNotPresent
 
+# Ignored when keda.enabled: the ScaledObject owns the replica count.
 replicaCount: 1
 port: 8080
 
@@ -47,3 +48,13 @@ cloudSqlProxy:
     limits:
       cpu: 200m
       memory: 64Mi
+
+# KEDA autoscaling (ADR 0012). When enabled the chart renders a ScaledObject for the Deployment
+# and leaves spec.replicas out of it. triggers is a list of KEDA triggers, passed through verbatim.
+keda:
+  enabled: false
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 30
+  cooldownPeriod: 300
+  triggers: []

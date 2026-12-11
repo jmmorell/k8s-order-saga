@@ -19,6 +19,7 @@ flowchart LR
 
     otel["OTel Collector :4318<br/>ns observability"]
     secret["Secret postgres<br/>(created by local-up.sh)"]
+    keda["KEDA operator<br/>ns keda"]
 
     loadgen -->|"HTTP"| orders
     orders --> dbo
@@ -28,3 +29,5 @@ flowchart LR
     notifications --> mailpit
     orders & inventory & payments & notifications & loadgen -->|"OTLP/HTTP"| otel
     secret -.-> orders & inventory & payments
+    keda -->|"consumer lag<br/>monitor :8222"| nats
+    keda -.->|"scales 1-3"| payments

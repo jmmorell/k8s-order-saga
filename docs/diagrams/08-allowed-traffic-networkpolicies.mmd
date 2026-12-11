@@ -25,6 +25,12 @@ flowchart LR
         op["Prometheus Operator"]
     end
 
+    subgraph keda["keda · deny ingress"]
+        kedaop["KEDA operator"]
+        kedams["metrics API server"]
+        kedawh["admission webhooks"]
+    end
+
     api["API server<br/>host network"]
 
     envoy -->|"8080"| orders
@@ -37,3 +43,6 @@ flowchart LR
     prom -->|"8889"| otel
     am -->|"1025"| mailpit
     api -->|"10250 webhooks"| op
+    kedaop -->|"8222 monitor"| nats
+    api -->|"6443 external metrics"| kedams
+    api -->|"9443 webhooks"| kedawh

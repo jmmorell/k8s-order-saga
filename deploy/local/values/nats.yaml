@@ -15,6 +15,13 @@ config:
     enabled: true
     port: 8222
 
+# The Service exposes the monitor port as well as the client port: KEDA's nats-jetstream scaler
+# reads consumer lag from /jsz at nats.platform.svc.cluster.local:8222 (ADR 0012).
+service:
+  ports:
+    monitor:
+      enabled: true
+
 # Pod Security restricted (ADR 0009): the images default to root; every container runs as 1000
 # with no capabilities and a read-only root filesystem. The chart already mounts the PID file
 # directory (/var/run/nats) as an emptyDir and JetStream writes to its PVC. A JetStream store

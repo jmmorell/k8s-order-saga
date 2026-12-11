@@ -25,6 +25,7 @@ levels=(
   observability=baseline
   envoy-gateway-system=baseline
   argocd=baseline
+  keda=restricted
 )
 if [ "$TARGET" = gcp ]; then
   kept=()
@@ -91,6 +92,17 @@ probes=(
   "loadgen-postgres|shop|loadgen|telnet://postgres.platform:5432|deny"
   "platform-orders|platform||http://orders.shop:8080/healthz|deny"
   "notifications-internet|shop|notifications|https://example.com|deny"
+  # KEDA (ADR 0012): its operator reads consumer lag from the NATS monitor port and nothing else;
+  # inside keda everything may talk, from outside nothing (the API server is checked below).
+  # shop's own egress policies already stop orders at 8222; argocd's egress is open, so its
+  # probes test the ingress side (nats-ingress, keda's default deny).
+  "keda-nats-monitor|keda|keda-operator|http://nats.platform:8222/healthz|allow"
+  "keda-nats-client|keda|keda-operator|telnet://nats.platform:4222|deny"
+  "unlabelled-nats-monitor|keda||telnet://nats.platform:8222|deny"
+  "orders-nats-monitor|shop|orders|telnet://nats.platform:8222|deny"
+  "argocd-nats-monitor|argocd||telnet://nats.platform:8222|deny"
+  "keda-operator-grpc|keda||telnet://keda-operator.keda:9666|allow"
+  "argocd-keda-operator|argocd||telnet://keda-operator.keda:9666|deny"
 )
 
 # On GKE there is no Envoy and no in-cluster Postgres; the proxy sidecars reach the GKE metadata
@@ -188,5 +200,30 @@ for p in "${probes[@]}"; do
   fi
 done
 [ "$failed" -eq 0 ] || fail "$failed of ${#probes[@]} network probes did not match"
+
+# The API server runs on the host network, so no probe pod can stand in for it: call through it.
+echo "== the API server reaches KEDA"
+# The external metrics API is served by keda-operator-metrics-apiserver (pod port 6443).
+"${K[@]}" get --raw /apis/external.metrics.k8s.io/v1beta1 >/dev/null ||
+  fail "the API server cannot reach KEDA's metrics API server"
+echo "ok   external.metrics.k8s.io answers"
+# Only the admission webhook (pod port 9443) rejects duplicate trigger names. Its failurePolicy
+# is Ignore: were the webhook unreachable, the dry run would time out and then be admitted.
+out=$("${K[@]}" -n shop create --dry-run=server -f - 2>&1 <<'EOF'
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: policy-test-webhook
+spec:
+  scaleTargetRef:
+    name: policy-test-absent
+  triggers:
+    - {type: cron, name: same, metadata: {timezone: UTC, start: "0 * * * *", end: "1 * * * *", desiredReplicas: "1"}}
+    - {type: cron, name: same, metadata: {timezone: UTC, start: "0 * * * *", end: "1 * * * *", desiredReplicas: "1"}}
+EOF
+) && fail "a ScaledObject with duplicate trigger names was admitted: the API server did not reach KEDA's webhook"
+grep -qF 'admission webhook "vscaledobject.kb.io" denied the request' <<<"$out" ||
+  fail "unexpected rejection of the webhook probe: $out"
+echo "ok   KEDA's admission webhook rejects an invalid ScaledObject"
 
 echo "POLICY OK"

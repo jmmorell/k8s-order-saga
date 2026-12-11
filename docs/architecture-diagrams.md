@@ -38,7 +38,7 @@ flowchart TB
     subgraph shop["shop"]
         orders["orders ×2"]
         inventory["inventory"]
-        payments["payments"]
+        payments["payments ×1-3<br/>(KEDA)"]
         notifications["notifications"]
         loadgen["loadgen"]
         gw["Gateway shop<br/>HTTPRoute orders"]
@@ -78,6 +78,10 @@ flowchart TB
         eg ~~~ envoy
     end
 
+    subgraph keda["keda"]
+        kedaop["KEDA operator,<br/>metrics API server,<br/>admission webhooks"]
+    end
+
     subgraph ks["kube-system"]
         dns["CoreDNS"]
         kindnet["kindnet (CNI)"]
@@ -93,7 +97,8 @@ flowchart TB
     shop ~~~ obs
     platform ~~~ argocd
     obs ~~~ egs
-    argocd ~~~ ks
+    argocd ~~~ keda
+    egs ~~~ ks
 ```
 
 | Namespace | Pod Security | Network |
@@ -102,6 +107,7 @@ flowchart TB
 | `platform` | `restricted` | default-deny in and out |
 | `observability` | `baseline` | default-deny in |
 | `argocd` | `baseline` | default-deny in |
+| `keda` | `restricted` | default-deny in |
 | `envoy-gateway-system` | `baseline` | open |
 | `kube-system` | not set | open |
 
@@ -257,6 +263,7 @@ flowchart LR
 
     otel["OTel Collector :4318<br/>ns observability"]
     secret["Secret postgres<br/>(created by local-up.sh)"]
+    keda["KEDA operator<br/>ns keda"]
 
     loadgen -->|"HTTP"| orders
     orders --> dbo
@@ -266,6 +273,8 @@ flowchart LR
     notifications --> mailpit
     orders & inventory & payments & notifications & loadgen -->|"OTLP/HTTP"| otel
     secret -.-> orders & inventory & payments
+    keda -->|"consumer lag<br/>monitor :8222"| nats
+    keda -.->|"scales 1-3"| payments
 ```
 
 Schema migrations run at startup from each service's embedded `migrations/` directory, so a service starts only once its database is reachable.
@@ -301,7 +310,7 @@ The trace context crosses NATS in the `traceparent` message header, so one trace
 
 ## 8. Allowed traffic (NetworkPolicies)
 
-`shop` and `platform` deny everything in and out; these are the only flows allowed ([ADR 0009](adr/0009-network-policies-and-pod-security.md)). DNS to CoreDNS on port 53 is allowed for every pod in both namespaces and is left out to keep the diagram readable. `observability` and `argocd` deny only ingress from outside their namespace.
+`shop` and `platform` deny everything in and out; these are the only flows allowed ([ADR 0009](adr/0009-network-policies-and-pod-security.md)). DNS to CoreDNS on port 53 is allowed for every pod in both namespaces and is left out to keep the diagram readable. `observability`, `argocd` and `keda` deny only ingress from outside their namespace.
 
 ```mermaid
 flowchart LR
@@ -331,6 +340,12 @@ flowchart LR
         op["Prometheus Operator"]
     end
 
+    subgraph keda["keda · deny ingress"]
+        kedaop["KEDA operator"]
+        kedams["metrics API server"]
+        kedawh["admission webhooks"]
+    end
+
     api["API server<br/>host network"]
 
     envoy -->|"8080"| orders
@@ -343,13 +358,16 @@ flowchart LR
     prom -->|"8889"| otel
     am -->|"1025"| mailpit
     api -->|"10250 webhooks"| op
+    kedaop -->|"8222 monitor"| nats
+    api -->|"6443 external metrics"| kedams
+    api -->|"9443 webhooks"| kedawh
 ```
 
-On kindnet, kubelet probes and `kubectl port-forward` bypass these policies; traffic from other nodes does not. `make policy-test` checks two allowed and five denied flows.
+On kindnet, kubelet probes and `kubectl port-forward` bypass these policies; traffic from other nodes does not. `make policy-test` checks four allowed and ten denied flows from probe pods, and the two API-server flows into `keda` through the API server itself.
 
 ## 9. Bootstrap: what `make local-up` installs, in order
 
-`scripts/local-up.sh` installs the platform with Helm and `kubectl apply`, then hands the workload to Argo CD. The order matters: CRDs (Gateway API, Prometheus Operator, Argo CD) must exist before anything that uses them, and the namespaces must carry their Pod Security labels before any pod lands in them.
+`scripts/local-up.sh` installs the platform with Helm and `kubectl apply`, then hands the workload to Argo CD. The order matters: CRDs (KEDA, Gateway API, Prometheus Operator, Argo CD) must exist before anything that uses them, and the namespaces must carry their Pod Security labels before any pod lands in them.
 
 ```mermaid
 flowchart TD
@@ -358,7 +376,8 @@ flowchart TD
     c --> d["apply_namespaces<br/>Pod Security labels"]
     d --> e["ensure_secrets<br/>postgres, grafana"]
     e --> f["install_platform<br/>postgres, mailpit (kubectl)<br/>nats (Helm)"]
-    f --> g["wait_platform"]
+    f --> kd["install_keda (Helm)<br/>operator, metrics API server,<br/>admission webhooks"]
+    kd --> g["wait_platform"]
     g --> h["install_observability (Helm)<br/>metrics-server, kps, tempo,<br/>loki, otel-collector"]
     h --> i["install_gateway<br/>Envoy Gateway (Helm), Gateway API CRDs<br/>EnvoyProxy, GatewayClass,<br/>Gateway, HTTPRoute"]
     i --> j["build_and_load_images<br/>only services tagged dev"]
@@ -368,6 +387,7 @@ flowchart TD
 
     h -.->|"provides CRDs:<br/>ServiceMonitor, PrometheusRule"| ruleuse["saga-observability<br/>(synced by Argo CD)"]
     k -.->|"provides CRD:<br/>Application"| l
+    kd -.->|"provides CRD:<br/>ScaledObject"| sp["svc-payments<br/>(synced by Argo CD)"]
 ```
 
 `make local-reload` skips all of this: it rebuilds the `dev`-tagged images, loads them into kind and restarts their Deployments.
@@ -397,12 +417,12 @@ flowchart TD
 
     chart["charts/service<br/>+ deploy/local/values/&lt;svc&gt;.yaml"]
     so & si & sp & sn & sl -.-> chart
-    chart -->|"Deployment, Service,<br/>ServiceAccount"| shop["ns shop"]
+    chart -->|"Deployment, Service,<br/>ServiceAccount,<br/>ScaledObject (payments)"| shop["ns shop"]
     sobs -->|"charts/saga-observability<br/>PrometheusRule, dashboard"| obs["ns observability"]
-    pol -->|"deploy/local/policies/*.yaml<br/>19 NetworkPolicies"| nss["shop, platform,<br/>observability, argocd"]
+    pol -->|"deploy/local/policies/*.yaml<br/>23 NetworkPolicies"| nss["shop, platform,<br/>observability, argocd, keda"]
 ```
 
-What Argo CD does **not** own: the namespaces, the Secrets, the platform (NATS, Postgres, Mailpit), the observability stack, Envoy Gateway and Argo CD itself. Those stay with `local-up.sh`.
+What Argo CD does **not** own: the namespaces, the Secrets, the platform (NATS, Postgres, Mailpit), the observability stack, Envoy Gateway, KEDA and Argo CD itself. Those stay with `local-up.sh`.
 
 ## 11. Release path: from a commit to a rollout
 
@@ -456,8 +476,8 @@ flowchart TB
                 orders["orders"]
                 proxy["Auth Proxy sidecar<br/>127.0.0.1:5432"]
             end
-            subgraph plat["ns platform, observability, argocd"]
-                nats["NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD"]
+            subgraph plat["ns platform, observability, argocd, keda"]
+                nats["NATS, Mailpit,<br/>Prometheus, Grafana, Argo CD, KEDA"]
             end
             meta["GKE metadata server<br/>Workload Identity"]
         end

@@ -195,6 +195,7 @@ To understand every piece, and to run it yourself, work through the guided tour:
 | [0009](docs/adr/0009-network-policies-and-pod-security.md) | Pod Security Admission and default-deny NetworkPolicies |
 | [0010](docs/adr/0010-gitops-pull-model.md) | GitOps with Argo CD (pull model) |
 | [0011](docs/adr/0011-gcp-gke-cloud-sql.md) | One-off run on GKE with Cloud SQL, created by Terraform |
+| [0012](docs/adr/0012-keda-autoscaling-on-nats-lag.md) | KEDA scales payments on its NATS consumer lag |
 
 ## Delivery semantics
 

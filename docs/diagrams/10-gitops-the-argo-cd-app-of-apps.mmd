@@ -18,6 +18,6 @@ flowchart TD
 
     chart["charts/service<br/>+ deploy/local/values/&lt;svc&gt;.yaml"]
     so & si & sp & sn & sl -.-> chart
-    chart -->|"Deployment, Service,<br/>ServiceAccount"| shop["ns shop"]
+    chart -->|"Deployment, Service,<br/>ServiceAccount,<br/>ScaledObject (payments)"| shop["ns shop"]
     sobs -->|"charts/saga-observability<br/>PrometheusRule, dashboard"| obs["ns observability"]
-    pol -->|"deploy/local/policies/*.yaml<br/>19 NetworkPolicies"| nss["shop, platform,<br/>observability, argocd"]
+    pol -->|"deploy/local/policies/*.yaml<br/>23 NetworkPolicies"| nss["shop, platform,<br/>observability, argocd, keda"]

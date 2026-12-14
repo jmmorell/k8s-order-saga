@@ -1,0 +1,12 @@
+# 2026-12-14T12:15:36Z sum by (result) (saga_payments_total)
+{result="failed"} = 179
+# 2026-12-14T12:15:36Z sum by (result) (saga_inventory_operations_total)
+{result="rejected"} = 29377
+{result="released"} = 56013
+{result="reserved"} = 561618
+# 2026-12-14T12:15:36Z sum by (status, reason) (saga_orders_completed_total)
+{status="confirmed"} = 505605
+{reason="out_of_stock",status="cancelled"} = 29376
+{reason="payment_failed",status="cancelled"} = 55962
+# 2026-12-14T12:15:36Z saga:slo_good_ratio:rate5m
+saga:slo_good_ratio:rate5m{} = 0.3076923076923077

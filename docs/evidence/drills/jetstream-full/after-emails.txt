@@ -1,0 +1,7 @@
+# 2026-12-14T12:15:36Z Mailpit http://localhost:18025/api/v1/messages (subjects containing FIRING or RESOLVED)
+2026-12-13T19:47:09.377Z  [FIRING:1] OrdersStuckPending (observability/kps-prometheus critical saga)
+2026-12-13T23:52:09.486Z  [FIRING:1] OrdersStuckPending (observability/kps-prometheus critical saga)
+2026-12-14T03:57:09.481Z  [FIRING:1] OrdersStuckPending (observability/kps-prometheus critical saga)
+2026-12-14T07:57:09.781Z  [FIRING:1] OrdersStuckPending (observability/kps-prometheus critical saga)
+2026-12-14T08:32:48.934Z  [RESOLVED] OrdersStuckPending (observability/kps-prometheus critical saga)
+2026-12-14T08:33:48.146Z  [FIRING:1] OrdersStuckPending (observability/kps-prometheus critical saga)

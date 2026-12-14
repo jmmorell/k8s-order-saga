@@ -1,0 +1,63 @@
+# 2026-12-14T13:54:18Z kubectl get nodes -o wide
+NAME                       STATUS   ROLES           AGE    VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                                CONTAINER-RUNTIME
+order-saga-control-plane   Ready    control-plane   4d4h   v1.37.0   192.168.97.3   <none>        Debian GNU/Linux 13 (trixie)   7.2.12-orbstack-00394-gbecdd6130068 (arm64)   containerd://2.3.4
+order-saga-worker          Ready    <none>          4d4h   v1.37.0   192.168.97.4   <none>        Debian GNU/Linux 13 (trixie)   7.2.12-orbstack-00394-gbecdd6130068 (arm64)   containerd://2.3.4
+order-saga-worker2         Ready    <none>          4d4h   v1.37.0   192.168.97.2   <none>        Debian GNU/Linux 13 (trixie)   7.2.12-orbstack-00394-gbecdd6130068 (arm64)   containerd://2.3.4
+# 2026-12-14T13:54:18Z kubectl get nodes (conditions with lastTransitionTime)
+order-saga-control-plane
+  MemoryPressure=False lastTransitionTime=2026-12-10T09:35:21Z reason=KubeletHasSufficientMemory
+  DiskPressure=False lastTransitionTime=2026-12-10T09:35:21Z reason=KubeletHasNoDiskPressure
+  PIDPressure=False lastTransitionTime=2026-12-10T09:35:21Z reason=KubeletHasSufficientPID
+  Ready=True lastTransitionTime=2026-12-10T09:35:42Z reason=KubeletReady
+order-saga-worker
+  MemoryPressure=False lastTransitionTime=2026-12-10T09:35:36Z reason=KubeletHasSufficientMemory
+  DiskPressure=False lastTransitionTime=2026-12-10T09:35:36Z reason=KubeletHasNoDiskPressure
+  PIDPressure=False lastTransitionTime=2026-12-10T09:35:36Z reason=KubeletHasSufficientPID
+  Ready=True lastTransitionTime=2026-12-10T09:35:48Z reason=KubeletReady
+order-saga-worker2
+  MemoryPressure=False lastTransitionTime=2026-12-10T09:35:36Z reason=KubeletHasSufficientMemory
+  DiskPressure=False lastTransitionTime=2026-12-10T09:35:36Z reason=KubeletHasNoDiskPressure
+  PIDPressure=False lastTransitionTime=2026-12-10T09:35:36Z reason=KubeletHasSufficientPID
+  Ready=True lastTransitionTime=2026-12-10T09:35:49Z reason=KubeletReady
+# 2026-12-14T13:54:18Z kubectl get pods -A -o wide
+NAMESPACE              NAME                                               READY   STATUS    RESTARTS        AGE     IP             NODE                       NOMINATED NODE   READINESS GATES
+argocd                 argocd-application-controller-0                    1/1     Running   0               2d21h   10.244.2.37    order-saga-worker2         <none>           <none>
+argocd                 argocd-redis-569f747987-hzh47                      1/1     Running   0               4d4h    10.244.2.13    order-saga-worker2         <none>           <none>
+argocd                 argocd-repo-server-54db89d5b9-czszt                1/1     Running   0               4d4h    10.244.2.12    order-saga-worker2         <none>           <none>
+argocd                 argocd-server-57cccbdf6f-vlfdm                     1/1     Running   0               4d4h    10.244.2.14    order-saga-worker2         <none>           <none>
+envoy-gateway-system   envoy-gateway-76778d886d-8njn4                     1/1     Running   0               4d4h    10.244.2.10    order-saga-worker2         <none>           <none>
+envoy-gateway-system   envoy-shop-shop-0b6553f4-5557bc6498-lxfrl          2/2     Running   0               4d4h    10.244.1.11    order-saga-worker          <none>           <none>
+keda                   keda-admission-webhooks-769c65b5-l5t7g             1/1     Running   0               2d22h   10.244.1.77    order-saga-worker          <none>           <none>
+keda                   keda-operator-77d99b9d5d-kfg64                     1/1     Running   1 (2d22h ago)   2d22h   10.244.1.33    order-saga-worker          <none>           <none>
+keda                   keda-operator-metrics-apiserver-7d4f888f44-f7bj6   1/1     Running   0               2d22h   10.244.1.78    order-saga-worker          <none>           <none>
+kube-system            coredns-559f6c778d-44w7d                           1/1     Running   0               4d4h    10.244.0.4     order-saga-control-plane   <none>           <none>
+kube-system            coredns-559f6c778d-nx5z6                           1/1     Running   0               4d4h    10.244.0.2     order-saga-control-plane   <none>           <none>
+kube-system            etcd-order-saga-control-plane                      1/1     Running   0               4d4h    192.168.97.3   order-saga-control-plane   <none>           <none>
+kube-system            kindnet-7xzg2                                      1/1     Running   0               4d4h    192.168.97.4   order-saga-worker          <none>           <none>
+kube-system            kindnet-8g5l8                                      1/1     Running   0               4d4h    192.168.97.3   order-saga-control-plane   <none>           <none>
+kube-system            kindnet-hmp95                                      1/1     Running   0               4d4h    192.168.97.2   order-saga-worker2         <none>           <none>
+kube-system            kube-apiserver-order-saga-control-plane            1/1     Running   0               4d4h    192.168.97.3   order-saga-control-plane   <none>           <none>
+kube-system            kube-controller-manager-order-saga-control-plane   1/1     Running   0               4d4h    192.168.97.3   order-saga-control-plane   <none>           <none>
+kube-system            kube-proxy-42848                                   1/1     Running   0               4d4h    192.168.97.2   order-saga-worker2         <none>           <none>
+kube-system            kube-proxy-444bj                                   1/1     Running   0               4d4h    192.168.97.3   order-saga-control-plane   <none>           <none>
+kube-system            kube-proxy-bft8b                                   1/1     Running   0               4d4h    192.168.97.4   order-saga-worker          <none>           <none>
+kube-system            kube-scheduler-order-saga-control-plane            1/1     Running   0               4d4h    192.168.97.3   order-saga-control-plane   <none>           <none>
+kube-system            metrics-server-59fc957449-r8ntf                    1/1     Running   0               4d4h    10.244.2.2     order-saga-worker2         <none>           <none>
+local-path-storage     local-path-provisioner-75f7fc7dc5-5k8f7            1/1     Running   0               4d4h    10.244.0.3     order-saga-control-plane   <none>           <none>
+observability          alertmanager-kps-alertmanager-0                    2/2     Running   0               4d4h    10.244.2.8     order-saga-worker2         <none>           <none>
+observability          kps-grafana-7f87d4b488-rnngt                       3/3     Running   0               4d4h    10.244.2.6     order-saga-worker2         <none>           <none>
+observability          kps-kube-state-metrics-5d99d68846-npzzk            1/1     Running   0               4d4h    10.244.2.4     order-saga-worker2         <none>           <none>
+observability          kps-operator-5fcd9c96c5-pmvtg                      1/1     Running   0               4d4h    10.244.2.5     order-saga-worker2         <none>           <none>
+observability          loki-0                                             1/1     Running   0               4d4h    10.244.1.8     order-saga-worker          <none>           <none>
+observability          otel-collector-658678f8cf-d8chr                    1/1     Running   0               4d4h    10.244.1.9     order-saga-worker          <none>           <none>
+observability          prometheus-kps-prometheus-0                        2/2     Running   0               4d4h    10.244.2.9     order-saga-worker2         <none>           <none>
+observability          tempo-0                                            1/1     Running   0               4d4h    10.244.1.7     order-saga-worker          <none>           <none>
+platform               mailpit-b8df57f5d-dj5ps                            1/1     Running   0               4d4h    10.244.1.2     order-saga-worker          <none>           <none>
+platform               nats-0                                             3/3     Running   0               4d4h    10.244.1.6     order-saga-worker          <none>           <none>
+platform               postgres-0                                         1/1     Running   0               4d4h    10.244.1.5     order-saga-worker          <none>           <none>
+shop                   inventory-69bc6d67bf-pfd7h                         1/1     Running   0               4d4h    10.244.1.15    order-saga-worker          <none>           <none>
+shop                   loadgen-65c5889d77-q2jzs                           1/1     Running   0               4d4h    10.244.1.12    order-saga-worker          <none>           <none>
+shop                   notifications-bb55cdc8c-fr8jh                      1/1     Running   0               4d4h    10.244.1.13    order-saga-worker          <none>           <none>
+shop                   orders-6d5d944494-dsqtx                            1/1     Running   0               4d4h    10.244.1.16    order-saga-worker          <none>           <none>
+shop                   orders-6d5d944494-mz8dm                            1/1     Running   0               4d4h    10.244.2.16    order-saga-worker2         <none>           <none>
+shop                   payments-56588fbd55-6c754                          1/1     Running   0               99m     10.244.2.43    order-saga-worker2         <none>           <none>

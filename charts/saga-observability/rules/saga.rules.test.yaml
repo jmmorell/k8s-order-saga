@@ -279,3 +279,38 @@ tests:
       - eval_time: 5m
         alertname: SagaRolloutStuck
         exp_alerts: []
+
+  # JetStream file store at 85 % of max_storage (1Gi) for 6 minutes: NatsJetStreamStorageHigh
+  # fires once the 5-minute 'for' has passed. Labels as the prometheus-nats-exporter sidecar
+  # exports them.
+  - interval: 1m
+    input_series:
+      - series: 'nats_varz_jetstream_stats_storage{job="platform/nats", namespace="platform", pod="nats-0", container="prom-exporter", server_id="S1"}'
+        values: '912680550x10'
+      - series: 'nats_varz_jetstream_config_max_storage{job="platform/nats", namespace="platform", pod="nats-0", container="prom-exporter", server_id="S1"}'
+        values: '1073741824x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: NatsJetStreamStorageHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NatsJetStreamStorageHigh
+        exp_alerts:
+          - exp_labels:
+              pod: nats-0
+              severity: warning
+              team: saga
+            exp_annotations:
+              summary: "JetStream on nats-0 uses 85% of its file store (threshold 80%); check /jsz and the stream sizes, then purge or raise the stream limits or the PVC"
+
+  # At 50 % it stays silent.
+  - interval: 1m
+    input_series:
+      - series: 'nats_varz_jetstream_stats_storage{job="platform/nats", namespace="platform", pod="nats-0", container="prom-exporter", server_id="S1"}'
+        values: '536870912x10'
+      - series: 'nats_varz_jetstream_config_max_storage{job="platform/nats", namespace="platform", pod="nats-0", container="prom-exporter", server_id="S1"}'
+        values: '1073741824x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NatsJetStreamStorageHigh
+        exp_alerts: []

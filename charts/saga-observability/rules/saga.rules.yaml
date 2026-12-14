@@ -82,3 +82,14 @@ groups:
           team: saga
         annotations:
           summary: "Rollout of {{ $labels.deployment }} has passed its progress deadline (180 s by default); old pods are still serving"
+      # The cause, not the symptom, of the jetstream-full drill: a full file store makes every
+      # publish fail with 503 "insufficient resources". Both series come from the
+      # prometheus-nats-exporter sidecar (/varz) and carry the same labels, so they divide 1:1.
+      - alert: NatsJetStreamStorageHigh
+        expr: max by (pod) (nats_varz_jetstream_stats_storage / nats_varz_jetstream_config_max_storage) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          team: saga
+        annotations:
+          summary: "JetStream on {{ $labels.pod }} uses {{ $value | humanizePercentage }} of its file store (threshold 80%); check /jsz and the stream sizes, then purge or raise the stream limits or the PVC"

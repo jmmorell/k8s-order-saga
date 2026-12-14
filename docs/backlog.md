@@ -109,4 +109,5 @@ Minor findings the task and final reviews raised and deliberately left open, gro
 - Nothing runs shellcheck on `scripts/` in CI.
 - The `keda.yaml` policy admits ingress on 6443 and 9443 from any in-cluster source, because the API server is host-network and cannot be selected; the same trade-off as the Prometheus Operator webhook.
 - KEDA is installed on GKE by `gcp-up` but was not exercised live (ADR 0012).
+- Not done: drill 3 (worker-node loss, tour section 4) and the postmortems. The evidence and notes are under `docs/evidence/drills/`; `docs/postmortems/TEMPLATE.md` and tour section 5 describe how to write them. The `bad-rollout` folder has no `during` capture.
 - Every service calls `EnsureStreams` at startup, so during the rollout of the JetStream size caps an old-version pod that restarts sets the streams back to no `MaxBytes`. The caps hold once all five images carry them (the CI release after merge bumps every tag together); until then, check `MaxBytes` in `/jsz` after the rollout. A version marker on the streams would let old pods leave newer limits alone.

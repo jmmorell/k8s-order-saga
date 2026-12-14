@@ -1,0 +1,24 @@
+# 2026-12-14T14:50:14Z git log --oneline -8
+f4721ef Revert "feat(orders): readiness checks the audit table"
+9d7f3b5 Revert "chore(orders): roll out drill-657ab52"
+a64e28a chore(orders): roll out drill-657ab52
+657ab52 feat(orders): readiness checks the audit table
+0b2d1ee docs(drills): payment-outage evidence and notes
+bd538c7 Revert "Reapply "docs(day6): tour helpers report a dead port-forward instead of a traceback""
+e9d1f1c Reapply "docs(day6): tour helpers report a dead port-forward instead of a traceback"
+39d3f17 Revert "docs(day6): tour helpers report a dead port-forward instead of a traceback"
+# 2026-12-14T14:50:14Z ARGOCD_REVISION of the root Application (spec.source.targetRevision, status.sync.revision)
+ARGOCD_REVISION=day6/drills
+synced=a64e28aae1bb492faa7665bd7e8214ededf43ce4
+# 2026-12-14T14:51:23Z git log --oneline -8
+f4721ef Revert "feat(orders): readiness checks the audit table"
+9d7f3b5 Revert "chore(orders): roll out drill-657ab52"
+a64e28a chore(orders): roll out drill-657ab52
+657ab52 feat(orders): readiness checks the audit table
+0b2d1ee docs(drills): payment-outage evidence and notes
+bd538c7 Revert "Reapply "docs(day6): tour helpers report a dead port-forward instead of a traceback""
+e9d1f1c Reapply "docs(day6): tour helpers report a dead port-forward instead of a traceback"
+39d3f17 Revert "docs(day6): tour helpers report a dead port-forward instead of a traceback"
+# 2026-12-14T14:51:23Z ARGOCD_REVISION of the root Application (spec.source.targetRevision, status.sync.revision)
+ARGOCD_REVISION=day6/drills
+synced=a64e28aae1bb492faa7665bd7e8214ededf43ce4

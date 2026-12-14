@@ -1,0 +1,12 @@
+# 2026-12-14T14:50:13Z ALERTS{team="saga"}
+ALERTS{alertname="PaymentErrorRateHigh",alertstate="firing",severity="warning",team="saga"} = 1
+ALERTS{alertname="SagaRolloutStuck",alertstate="firing",deployment="orders",severity="warning",team="saga"} = 1
+# 2026-12-14T14:50:13Z Prometheus http://localhost:19090/api/v1/alerts (team=saga)
+ALERTNAME  STATE  ACTIVEAT(UTC)  OTHER LABELS
+PaymentErrorRateHigh  firing  2026-12-14T12:15:09.066653418Z  severity="warning"
+SagaRolloutStuck  firing  2026-12-14T14:40:39.066653418Z  deployment="orders",severity="warning"
+# 2026-12-14T14:51:22Z ALERTS{team="saga"}
+ALERTS{alertname="PaymentErrorRateHigh",alertstate="firing",severity="warning",team="saga"} = 1
+# 2026-12-14T14:51:22Z Prometheus http://localhost:19090/api/v1/alerts (team=saga)
+ALERTNAME  STATE  ACTIVEAT(UTC)  OTHER LABELS
+PaymentErrorRateHigh  firing  2026-12-14T12:15:09.066653418Z  severity="warning"

@@ -1,0 +1,4 @@
+# 2026-12-14T14:50:14Z Mailpit http://localhost:18025/api/v1/messages (subjects containing FIRING or RESOLVED)
+(no FIRING or RESOLVED emails)
+# 2026-12-14T14:51:23Z Mailpit http://localhost:18025/api/v1/messages (subjects containing FIRING or RESOLVED)
+(no FIRING or RESOLVED emails)

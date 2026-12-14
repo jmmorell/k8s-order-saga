@@ -1,0 +1,6 @@
+# 2026-12-14T15:13:00Z kubectl --context kind-order-saga get scaledobject,hpa -n shop
+NAME                            SCALETARGETKIND      SCALETARGETNAME   MIN   MAX   READY   ACTIVE   FALLBACK   PAUSED   TRIGGERS         AUTHENTICATIONS   AGE
+scaledobject.keda.sh/payments   apps/v1.Deployment   payments          1     3     True    False    False      False    nats-jetstream                     2d23h
+
+NAME                                                    REFERENCE             TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/keda-hpa-payments   Deployment/payments   667m/10 (avg)   1         3         3          2d23h

@@ -1,0 +1,20 @@
+# 2026-12-14T15:11:28Z kubectl --context kind-order-saga -n argocd get applications.argoproj.io -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision
+NAME                 SYNC     HEALTH    REVISION
+policies             Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+root                 Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+saga-observability   Synced   Healthy   3983a3e1f0f5e6cf055fa96137db1fa181731d93
+svc-inventory        Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-loadgen          Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-notifications    Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-orders           Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-payments         Synced   Healthy   3983a3e1f0f5e6cf055fa96137db1fa181731d93
+# 2026-12-14T15:12:23Z kubectl --context kind-order-saga -n argocd get applications.argoproj.io -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision
+NAME                 SYNC     HEALTH    REVISION
+policies             Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+root                 Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+saga-observability   Synced   Healthy   3983a3e1f0f5e6cf055fa96137db1fa181731d93
+svc-inventory        Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-loadgen          Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-notifications    Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-orders           Synced   Healthy   a30a7a14199f6aecc8015bf601c46a084b72346c
+svc-payments         Synced   Healthy   3983a3e1f0f5e6cf055fa96137db1fa181731d93

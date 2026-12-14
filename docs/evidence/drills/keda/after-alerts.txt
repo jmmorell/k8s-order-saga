@@ -1,0 +1,5 @@
+# 2026-12-14T15:12:59Z ALERTS{team="saga"}
+ALERTS{alertname="PaymentErrorRateHigh",alertstate="firing",severity="warning",team="saga"} = 1
+# 2026-12-14T15:12:59Z Prometheus http://localhost:19090/api/v1/alerts (team=saga)
+ALERTNAME  STATE  ACTIVEAT(UTC)  OTHER LABELS
+PaymentErrorRateHigh  firing  2026-12-14T12:15:09.066653418Z  severity="warning"

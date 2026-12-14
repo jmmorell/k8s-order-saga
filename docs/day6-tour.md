@@ -56,11 +56,11 @@ kubectl --context kind-order-saga -n platform port-forward svc/mailpit 8025:8025
 You should see `Forwarding from 127.0.0.1:9090 -> 9090` and `Forwarding from 127.0.0.1:8025 -> 8025`. In your main terminal define two helpers (they exist only in this shell, so define them again in a new one):
 
 ```bash
-promq() { curl -s localhost:9090/api/v1/query --data-urlencode "query=$1" | python3 -c 'import json,sys; [print(r["metric"], r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'; }
-mails() { curl -s "localhost:8025/api/v1/search?query=subject:$1" | python3 -c 'import json,sys; [print(m["Created"], m["Subject"]) for m in sorted(json.load(sys.stdin)["messages"], key=lambda m: m["Created"])]'; }
+promq() { local out; out=$(curl -sf localhost:9090/api/v1/query --data-urlencode "query=$1") || { echo "promq: Prometheus not reachable on localhost:9090, restart its port-forward" >&2; return 1; }; printf '%s' "$out" | python3 -c 'import json,sys; [print(r["metric"], r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'; }
+mails() { local out; out=$(curl -sf "localhost:8025/api/v1/search?query=subject:$1") || { echo "mails: Mailpit not reachable on localhost:8025, restart its port-forward" >&2; return 1; }; printf '%s' "$out" | python3 -c 'import json,sys; [print(m["Created"], m["Subject"]) for m in sorted(json.load(sys.stdin)["messages"], key=lambda m: m["Created"])]'; }
 ```
 
-You should see no output. `make drill-evidence` opens its own port-forwards on ports 19090 and 18025, so it does not clash with these two tunnels, but do not run it at the same time as `make obs-check` or `make local-smoke`, which use the same two ports.
+You should see no output. A port-forward can die silently while `kubectl` keeps the port open (after a pod restart, or a long idle); the helpers then say the service is not reachable. Stop that tunnel with Ctrl-C and start it again. `make drill-evidence` opens its own port-forwards on ports 19090 and 18025, so it does not clash with these two tunnels, but do not run it at the same time as `make obs-check` or `make local-smoke`, which use the same two ports.
 
 **Keep notes. This is the backbone of the timeline.** For every drill you write down the UTC time of every action you take and every observation you make: the push, the first symptom, the alert going pending, firing, the email arriving, the revert, the recovery. The evidence scripts timestamp what the cluster shows; only you know what you did and when. Each drill has its own notes file, `docs/evidence/drills/<drill>/notes.md`, and this helper adds a line to it:
 

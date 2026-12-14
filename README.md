@@ -189,8 +189,8 @@ The first line makes the cluster follow the drill branch, the second builds the 
 ```sh
 git switch day6/drills && ARGOCD_REVISION=day6/drills make local-up
 make drill-image SVC=orders
-make drill-evidence DRILL=<name> PHASE=during
-make drill-evidence DRILL=<name> PHASE=after
+make drill-evidence DRILL=payment-outage PHASE=during
+make drill-evidence DRILL=payment-outage PHASE=after
 ```
 
 The drills use the branch `day6/drills` while it exists; after the merge, any drill branch works the same way with `ARGOCD_REVISION=<branch>`.

@@ -32,13 +32,14 @@ You should see `==>` progress lines ending with the hand-over to Argo CD (the ru
 kubectl --context kind-order-saga -n argocd get applications.argoproj.io -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision
 ```
 
-You should see `policies`, `root`, `saga-observability`, `svc-inventory`, `svc-loadgen`, `svc-notifications`, `svc-orders` and `svc-payments`, each `Synced` and `Healthy`. Argo CD looks at Git every three minutes. When you do not want to wait, force it to look now (replace `<app>` with the Application that owns the file you changed, for example `svc-payments`):
+You should see `policies`, `root`, `saga-observability`, `svc-inventory`, `svc-loadgen`, `svc-notifications`, `svc-orders` and `svc-payments`, each `Synced` and `Healthy`. Argo CD looks at Git every three minutes. When you do not want to wait, force it to look now. Set `APP` to the Application that owns the file you changed (here `svc-payments`; use `svc-orders` for `orders.yaml`, and so on):
 
 ```bash
-kubectl --context kind-order-saga -n argocd annotate application <app> argocd.argoproj.io/refresh=hard --overwrite
+APP=svc-payments
+kubectl --context kind-order-saga -n argocd annotate application "$APP" argocd.argoproj.io/refresh=hard --overwrite
 ```
 
-You should see `application.argoproj.io/<app> annotated`, and the change is picked up within seconds. Without `ARGOCD_REVISION=day6/drills` on `make local-up`, the cluster follows `main`, which does not have your drill commits; section 6 starts with that.
+You should see `application.argoproj.io/svc-payments annotated`, and the change is picked up within seconds. Without `ARGOCD_REVISION=day6/drills` on `make local-up`, the cluster follows `main`, which does not have your drill commits; section 6 starts with that.
 
 **Two more terminals stay open for the whole tour**, each with a tunnel; Ctrl-C stops each. In terminal 2, Prometheus on `http://localhost:9090`:
 

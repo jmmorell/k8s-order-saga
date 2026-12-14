@@ -108,9 +108,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	}
 
 	health := httpx.HealthMux(map[string]httpx.ReadyCheck{
-		"db": func(ctx context.Context) error {
-			return pool.QueryRow(ctx, "SELECT 1 FROM order_audit LIMIT 1").Scan(new(int))
-		},
+		"db": func(ctx context.Context) error { return pool.Ping(ctx) },
 		"nats": func(context.Context) error {
 			if !nc.IsConnected() {
 				return fmt.Errorf("nats is %s", nc.Status())

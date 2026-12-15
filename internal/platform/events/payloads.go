@@ -10,6 +10,13 @@ const (
 	ReasonDeclined      = "declined"
 )
 
+// Limits of an order. The orders API enforces them on requests, and inventory
+// enforces them again on events, which any NATS publisher can send.
+const (
+	MaxItems = 20
+	MaxQty   = 100
+)
+
 type Item struct {
 	SKU string `json:"sku"`
 	Qty int    `json:"qty"`

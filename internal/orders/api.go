@@ -21,8 +21,6 @@ import (
 
 const (
 	maxBodyBytes   = 64 << 10
-	maxItems       = 20
-	maxQty         = 100
 	publishTimeout = 5 * time.Second
 )
 
@@ -40,8 +38,8 @@ func Validate(r CreateOrderRequest) error {
 	if strings.ContainsRune(r.CustomerEmail, 0) {
 		return errors.New("customer_email must not contain NUL")
 	}
-	if len(r.Items) < 1 || len(r.Items) > maxItems {
-		return fmt.Errorf("items must have between 1 and %d entries", maxItems)
+	if len(r.Items) < 1 || len(r.Items) > events.MaxItems {
+		return fmt.Errorf("items must have between 1 and %d entries", events.MaxItems)
 	}
 	seen := make(map[string]bool, len(r.Items))
 	for _, it := range r.Items {
@@ -51,8 +49,8 @@ func Validate(r CreateOrderRequest) error {
 		if strings.ContainsRune(it.SKU, 0) {
 			return errors.New("item sku must not contain NUL")
 		}
-		if it.Qty < 1 || it.Qty > maxQty {
-			return fmt.Errorf("item qty must be between 1 and %d", maxQty)
+		if it.Qty < 1 || it.Qty > events.MaxQty {
+			return fmt.Errorf("item qty must be between 1 and %d", events.MaxQty)
 		}
 		if seen[it.SKU] {
 			return fmt.Errorf("duplicate sku %s", it.SKU)

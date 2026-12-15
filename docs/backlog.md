@@ -4,7 +4,7 @@ Minor findings the task and final reviews raised and deliberately left open, gro
 
 ## Messaging (`internal/platform/events`)
 - Cancelling the context passed to `Consume` does not stop the subscription; callers must call `stop()`.
-- `stop()` does not wait for an in-flight handler (documented in the README).
+- `stop()` does not wait for an in-flight handler (documented in [the guide](guide.md#known-limitations)).
 - The default pull buffer can exceed `AckWait` when handlers are slow, burning delivery attempts.
 - An empty `Subjects` list consumes the whole stream; it should be a validation error.
 - DLQ publishes carry no `Nats-Msg-Id`, so a failed `Term` after a successful DLQ publish duplicates the DLQ entry.

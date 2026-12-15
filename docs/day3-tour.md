@@ -651,4 +651,4 @@ You should see `SMOKE OK`, then one `ok` line per query and `OBS OK`.
 
 ## Going further
 
-[ADR 0008](adr/0008-observability-stack.md) explains every choice in this tour: the Collector in the middle, push over OTLP instead of scraping each service, logs over OTLP instead of reading container stdout, the open-source stack instead of a SaaS, the memory budget, and the GKE exporters. When you have finished this tour and the Day 3 checkpoint in the README, you should be able to defend it.
+[ADR 0008](adr/0008-observability-stack.md) explains every choice in this tour: the Collector in the middle, push over OTLP instead of scraping each service, logs over OTLP instead of reading container stdout, the open-source stack instead of a SaaS, the memory budget, and the GKE exporters. When you have finished this tour and the [Day 3 checkpoint](checkpoints.md#day-3-checkpoint), you should be able to defend it.

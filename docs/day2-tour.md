@@ -509,4 +509,4 @@ What changes on GKE:
 
 ## Going further
 
-The ADRs explain why each piece is the way it is: [0005](adr/0005-kind-local-cluster.md) (kind), [0006](adr/0006-generic-helm-chart.md) (the chart) and [0007](adr/0007-gateway-api-envoy-gateway.md) (the gateway). When you finish this tour and the Day 2 checkpoint in the README, you should be able to defend them.
+The ADRs explain why each piece is the way it is: [0005](adr/0005-kind-local-cluster.md) (kind), [0006](adr/0006-generic-helm-chart.md) (the chart) and [0007](adr/0007-gateway-api-envoy-gateway.md) (the gateway). When you finish this tour and the [Day 2 checkpoint](checkpoints.md#day-2-checkpoint), you should be able to defend them.

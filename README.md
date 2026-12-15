@@ -84,7 +84,6 @@ The day-5 GKE run, from the December 2026 billing report:
 | Networking | 0.07 |
 | Cloud SQL | 0.02 |
 | **Total usage** | **0.56** |
-| **Paid** (all covered by credits) | **0.00** |
 
 Everything else runs locally on kind and costs nothing.
 

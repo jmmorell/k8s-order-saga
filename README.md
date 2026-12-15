@@ -7,34 +7,30 @@ A Kubernetes portfolio project. Five Go services run an order saga by choreograp
 ## Architecture
 
 ```mermaid
-flowchart LR
-    client(["Client"]) -->|"POST /orders"| gw["Envoy Gateway<br/>(Gateway API)"]
-    gw --> orders
+flowchart TB
+    client(["Client / loadgen"]) -->|"POST /orders"| gw["Envoy Gateway"]
 
-    subgraph shop["Saga services"]
-        orders["orders"]
-        inventory["inventory"]
-        payments["payments<br/>1-3 replicas (KEDA)"]
-        notifications["notifications"]
-        loadgen["loadgen"]
+    subgraph saga["Saga services (Go)"]
+        direction LR
+        orders["orders"] ~~~ inventory["inventory"] ~~~ payments["payments<br/>1-3 replicas"] ~~~ notifications["notifications"]
     end
 
-    nats[("NATS JetStream")]
-    pg[("Postgres<br/>one database per service")]
-    mailpit["Mailpit"]
+    gw --> orders
+    saga <-->|"events"| nats[("NATS JetStream")]
+    saga --> pg[("Postgres<br/>one database per service")]
+    saga -->|"OTLP"| otel["OTel Collector"]
 
-    orders & inventory & payments & notifications <-->|"events"| nats
-    loadgen --> orders
-    orders & inventory & payments --> pg
-    notifications --> mailpit
+    subgraph obs["Observability"]
+        direction LR
+        tempo["Tempo"] ~~~ prom["Prometheus"] ~~~ loki["Loki"] ~~~ grafana["Grafana"]
+    end
+    otel --> obs
 
-    shop -->|"OTLP"| otel["OTel Collector"]
-    otel --> tempo["Tempo"] & prom["Prometheus"] & loki["Loki"]
-    tempo & prom & loki --> grafana["Grafana"]
-    prom --> am["Alertmanager"] --> mailpit
-
-    git[("GitHub repo")] -->|"pull"| argo["Argo CD"] -->|"sync"| shop
-    keda["KEDA"] -->|"consumer lag"| payments
+    subgraph ops["Delivery and scaling"]
+        direction LR
+        argo["Argo CD<br/>(pulls from Git)"] ~~~ keda["KEDA<br/>(scales on consumer lag)"]
+    end
+    ops --> saga
 ```
 
 Twelve more diagrams (saga flow, event topology, NetworkPolicies, GitOps, GKE) are in [docs/architecture-diagrams.md](docs/architecture-diagrams.md).

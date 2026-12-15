@@ -1,0 +1,12 @@
+# 2026-12-14T13:54:19Z git log --oneline -8
+724dced docs(day6): tour helpers report a dead port-forward instead of a traceback
+36a452b docs(evidence): jetstream-full incident evidence and notes
+abc0118 fix(events): cap JetStream streams by size, alert on JetStream storage
+2d33f7c drill: payment outage (PAYMENT_FAILURE_RATE=1)
+83a370d docs(day6): no angle-bracket placeholders in zsh commands
+ac7026b fix(day6): evidence timestamps and resilience, MTTD/MTTR definitions, tour fixes
+22faa73 docs(day6): make tour commands zsh-safe
+236511c docs: day-6 tour, README, backlog and glossary
+# 2026-12-14T13:54:19Z ARGOCD_REVISION of the root Application (spec.source.targetRevision, status.sync.revision)
+ARGOCD_REVISION=day6/drills
+synced=2d33f7c112fa1b7830d551dc38b5176d5d7d795b

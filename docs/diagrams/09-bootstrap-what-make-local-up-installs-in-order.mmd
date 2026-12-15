@@ -4,7 +4,8 @@ flowchart TD
     c --> d["apply_namespaces<br/>Pod Security labels"]
     d --> e["ensure_secrets<br/>postgres, grafana"]
     e --> f["install_platform<br/>postgres, mailpit (kubectl)<br/>nats (Helm)"]
-    f --> g["wait_platform"]
+    f --> kd["install_keda (Helm)<br/>operator, metrics API server,<br/>admission webhooks"]
+    kd --> g["wait_platform"]
     g --> h["install_observability (Helm)<br/>metrics-server, kps, tempo,<br/>loki, otel-collector"]
     h --> i["install_gateway<br/>Envoy Gateway (Helm), Gateway API CRDs<br/>EnvoyProxy, GatewayClass,<br/>Gateway, HTTPRoute"]
     i --> j["build_and_load_images<br/>only services tagged dev"]
@@ -14,3 +15,4 @@ flowchart TD
 
     h -.->|"provides CRDs:<br/>ServiceMonitor, PrometheusRule"| ruleuse["saga-observability<br/>(synced by Argo CD)"]
     k -.->|"provides CRD:<br/>Application"| l
+    kd -.->|"provides CRD:<br/>ScaledObject"| sp["svc-payments<br/>(synced by Argo CD)"]

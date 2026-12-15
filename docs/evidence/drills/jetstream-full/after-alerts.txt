@@ -1,0 +1,11 @@
+# 2026-12-14T12:15:35Z ALERTS{team="saga"}
+ALERTS{alertname="PaymentErrorRateHigh",alertstate="pending",severity="warning",team="saga"} = 1
+ALERTS{alertname="EventsDeadLettered",alertstate="firing",severity="warning",team="saga"} = 1
+ALERTS{alertname="SagaSLOFastBurn",alertstate="pending",severity="critical",team="saga"} = 1
+ALERTS{alertname="SagaSLOSlowBurn",alertstate="pending",severity="warning",team="saga"} = 1
+# 2026-12-14T12:15:36Z Prometheus http://localhost:19090/api/v1/alerts (team=saga)
+ALERTNAME  STATE  ACTIVEAT(UTC)  OTHER LABELS
+PaymentErrorRateHigh  pending  2026-12-14T12:15:09.066653418Z  severity="warning"
+EventsDeadLettered  firing  2026-12-14T12:15:09.066653418Z  severity="warning"
+SagaSLOFastBurn  pending  2026-12-14T12:15:15.255040902Z  severity="critical"
+SagaSLOSlowBurn  pending  2026-12-14T12:15:15.255040902Z  severity="warning"

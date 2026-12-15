@@ -99,6 +99,17 @@ install_observability() {
   # CRD installed above.
 }
 
+# KEDA (ADR 0012) is bootstrap like Argo CD: its ScaledObject CRD must exist before Argo CD syncs
+# svc-payments, whose chart renders a ScaledObject. --wait returns once its three Deployments
+# (operator, metrics API server, admission webhooks) are ready.
+install_keda() {
+  echo "==> installing keda chart $KEDA_CHART_VERSION"
+  values_args keda
+  helm repo add kedacore https://kedacore.github.io/charts --force-update >/dev/null
+  helm upgrade --install keda kedacore/keda --version "$KEDA_CHART_VERSION" \
+    --kube-context "$CTX" -n keda "${VALUES[@]}" --wait
+}
+
 # Argo CD itself is bootstrap, installed here with Helm; the workload is Argo CD's (ADR 0010).
 # Its UI is reached with make argocd (port-forward); the Service stays ClusterIP.
 install_argocd() {

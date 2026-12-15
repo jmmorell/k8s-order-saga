@@ -1,0 +1,119 @@
+# 2026-12-14T15:11:28Z kubectl -n shop get deploy,rs,pods -o wide
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS      IMAGES                                                  SELECTOR
+deployment.apps/inventory       1/1     1            1           4d5h   inventory       ghcr.io/jmmorell/k8s-order-saga/inventory:c07e0ca       app.kubernetes.io/name=inventory
+deployment.apps/loadgen         1/1     1            1           4d5h   loadgen         ghcr.io/jmmorell/k8s-order-saga/loadgen:c07e0ca         app.kubernetes.io/name=loadgen
+deployment.apps/notifications   1/1     1            1           4d5h   notifications   ghcr.io/jmmorell/k8s-order-saga/notifications:c07e0ca   app.kubernetes.io/name=notifications
+deployment.apps/orders          2/2     2            2           4d5h   orders          ghcr.io/jmmorell/k8s-order-saga/orders:c07e0ca          app.kubernetes.io/name=orders
+deployment.apps/payments        1/1     1            1           4d5h   payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments
+
+NAME                                      DESIRED   CURRENT   READY   AGE     CONTAINERS      IMAGES                                                  SELECTOR
+replicaset.apps/inventory-69bc6d67bf      1         1         1       4d5h    inventory       ghcr.io/jmmorell/k8s-order-saga/inventory:c07e0ca       app.kubernetes.io/name=inventory,pod-template-hash=69bc6d67bf
+replicaset.apps/loadgen-65c5889d77        1         1         1       4d5h    loadgen         ghcr.io/jmmorell/k8s-order-saga/loadgen:c07e0ca         app.kubernetes.io/name=loadgen,pod-template-hash=65c5889d77
+replicaset.apps/notifications-bb55cdc8c   1         1         1       4d5h    notifications   ghcr.io/jmmorell/k8s-order-saga/notifications:c07e0ca   app.kubernetes.io/name=notifications,pod-template-hash=bb55cdc8c
+replicaset.apps/orders-6d5d944494         2         2         2       4d5h    orders          ghcr.io/jmmorell/k8s-order-saga/orders:c07e0ca          app.kubernetes.io/name=orders,pod-template-hash=6d5d944494
+replicaset.apps/orders-6f7758d6cf         0         0         0       34m     orders          ghcr.io/jmmorell/k8s-order-saga/orders:drill-657ab52    app.kubernetes.io/name=orders,pod-template-hash=6f7758d6cf
+replicaset.apps/payments-56588fbd55       0         0         0       3h4m    payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=56588fbd55
+replicaset.apps/payments-56898c8474       1         1         1       8s      payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=56898c8474
+replicaset.apps/payments-5b46d96456       0         0         0       2d23h   payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=5b46d96456
+replicaset.apps/payments-65765c58fc       0         0         0       4d5h    payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=65765c58fc
+replicaset.apps/payments-6974c87fdc       0         0         0       2d23h   payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=6974c87fdc
+
+NAME                                READY   STATUS        RESTARTS   AGE    IP             NODE                 NOMINATED NODE   READINESS GATES
+pod/inventory-69bc6d67bf-pfd7h      1/1     Running       0          4d5h   10.244.1.15    order-saga-worker    <none>           <none>
+pod/loadgen-65c5889d77-q2jzs        1/1     Running       0          4d5h   10.244.1.12    order-saga-worker    <none>           <none>
+pod/notifications-bb55cdc8c-fr8jh   1/1     Running       0          4d5h   10.244.1.13    order-saga-worker    <none>           <none>
+pod/orders-6d5d944494-dsqtx         1/1     Running       0          4d5h   10.244.1.16    order-saga-worker    <none>           <none>
+pod/orders-6d5d944494-mz8dm         1/1     Running       0          4d5h   10.244.2.16    order-saga-worker2   <none>           <none>
+pod/payments-56588fbd55-6c754       1/1     Terminating   0          176m   10.244.2.43    order-saga-worker2   <none>           <none>
+pod/payments-56898c8474-nxkst       1/1     Running       0          8s     10.244.1.113   order-saga-worker    <none>           <none>
+# 2026-12-14T15:11:28Z kubectl -n shop rollout history <every deployment>
+--- deployment.apps/inventory
+deployment.apps/inventory 
+REVISION  CHANGE-CAUSE
+1         <none>
+
+--- deployment.apps/loadgen
+deployment.apps/loadgen 
+REVISION  CHANGE-CAUSE
+1         <none>
+
+--- deployment.apps/notifications
+deployment.apps/notifications 
+REVISION  CHANGE-CAUSE
+1         <none>
+
+--- deployment.apps/orders
+deployment.apps/orders 
+REVISION  CHANGE-CAUSE
+2         <none>
+3         <none>
+
+--- deployment.apps/payments
+deployment.apps/payments 
+REVISION  CHANGE-CAUSE
+2         <none>
+3         <none>
+4         <none>
+5         <none>
+6         <none>
+
+# 2026-12-14T15:12:23Z kubectl -n shop get deploy,rs,pods -o wide
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS      IMAGES                                                  SELECTOR
+deployment.apps/inventory       1/1     1            1           4d5h   inventory       ghcr.io/jmmorell/k8s-order-saga/inventory:c07e0ca       app.kubernetes.io/name=inventory
+deployment.apps/loadgen         1/1     1            1           4d5h   loadgen         ghcr.io/jmmorell/k8s-order-saga/loadgen:c07e0ca         app.kubernetes.io/name=loadgen
+deployment.apps/notifications   1/1     1            1           4d5h   notifications   ghcr.io/jmmorell/k8s-order-saga/notifications:c07e0ca   app.kubernetes.io/name=notifications
+deployment.apps/orders          2/2     2            2           4d5h   orders          ghcr.io/jmmorell/k8s-order-saga/orders:c07e0ca          app.kubernetes.io/name=orders
+deployment.apps/payments        3/3     3            3           4d5h   payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments
+
+NAME                                      DESIRED   CURRENT   READY   AGE     CONTAINERS      IMAGES                                                  SELECTOR
+replicaset.apps/inventory-69bc6d67bf      1         1         1       4d5h    inventory       ghcr.io/jmmorell/k8s-order-saga/inventory:c07e0ca       app.kubernetes.io/name=inventory,pod-template-hash=69bc6d67bf
+replicaset.apps/loadgen-65c5889d77        1         1         1       4d5h    loadgen         ghcr.io/jmmorell/k8s-order-saga/loadgen:c07e0ca         app.kubernetes.io/name=loadgen,pod-template-hash=65c5889d77
+replicaset.apps/notifications-bb55cdc8c   1         1         1       4d5h    notifications   ghcr.io/jmmorell/k8s-order-saga/notifications:c07e0ca   app.kubernetes.io/name=notifications,pod-template-hash=bb55cdc8c
+replicaset.apps/orders-6d5d944494         2         2         2       4d5h    orders          ghcr.io/jmmorell/k8s-order-saga/orders:c07e0ca          app.kubernetes.io/name=orders,pod-template-hash=6d5d944494
+replicaset.apps/orders-6f7758d6cf         0         0         0       35m     orders          ghcr.io/jmmorell/k8s-order-saga/orders:drill-657ab52    app.kubernetes.io/name=orders,pod-template-hash=6f7758d6cf
+replicaset.apps/payments-56588fbd55       0         0         0       3h5m    payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=56588fbd55
+replicaset.apps/payments-56898c8474       3         3         3       63s     payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=56898c8474
+replicaset.apps/payments-5b46d96456       0         0         0       2d23h   payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=5b46d96456
+replicaset.apps/payments-65765c58fc       0         0         0       4d5h    payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=65765c58fc
+replicaset.apps/payments-6974c87fdc       0         0         0       2d23h   payments        ghcr.io/jmmorell/k8s-order-saga/payments:c07e0ca        app.kubernetes.io/name=payments,pod-template-hash=6974c87fdc
+
+NAME                                READY   STATUS    RESTARTS   AGE    IP             NODE                 NOMINATED NODE   READINESS GATES
+pod/inventory-69bc6d67bf-pfd7h      1/1     Running   0          4d5h   10.244.1.15    order-saga-worker    <none>           <none>
+pod/loadgen-65c5889d77-q2jzs        1/1     Running   0          4d5h   10.244.1.12    order-saga-worker    <none>           <none>
+pod/notifications-bb55cdc8c-fr8jh   1/1     Running   0          4d5h   10.244.1.13    order-saga-worker    <none>           <none>
+pod/orders-6d5d944494-dsqtx         1/1     Running   0          4d5h   10.244.1.16    order-saga-worker    <none>           <none>
+pod/orders-6d5d944494-mz8dm         1/1     Running   0          4d5h   10.244.2.16    order-saga-worker2   <none>           <none>
+pod/payments-56898c8474-225wh       1/1     Running   0          26s    10.244.1.114   order-saga-worker    <none>           <none>
+pod/payments-56898c8474-bflfm       1/1     Running   0          26s    10.244.2.44    order-saga-worker2   <none>           <none>
+pod/payments-56898c8474-nxkst       1/1     Running   0          63s    10.244.1.113   order-saga-worker    <none>           <none>
+# 2026-12-14T15:12:23Z kubectl -n shop rollout history <every deployment>
+--- deployment.apps/inventory
+deployment.apps/inventory 
+REVISION  CHANGE-CAUSE
+1         <none>
+
+--- deployment.apps/loadgen
+deployment.apps/loadgen 
+REVISION  CHANGE-CAUSE
+1         <none>
+
+--- deployment.apps/notifications
+deployment.apps/notifications 
+REVISION  CHANGE-CAUSE
+1         <none>
+
+--- deployment.apps/orders
+deployment.apps/orders 
+REVISION  CHANGE-CAUSE
+2         <none>
+3         <none>
+
+--- deployment.apps/payments
+deployment.apps/payments 
+REVISION  CHANGE-CAUSE
+2         <none>
+3         <none>
+4         <none>
+5         <none>
+6         <none>
+

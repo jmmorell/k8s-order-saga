@@ -180,6 +180,34 @@ make tf-check         # offline: terraform init -backend=false, fmt -check, vali
 
 To understand every piece, and to run it yourself, work through the guided tour: [docs/day5-tour.md](docs/day5-tour.md).
 
+## Failure drills and autoscaling (day 6)
+
+Day 6 breaks the saga on purpose and writes down what happened. Two drills ran on kind, each as a Git commit that Argo CD applies (Git is the only way to change the workload): a payment outage (`PAYMENT_FAILURE_RATE=1`, the alert and compensation) and a bad rollout (a new `orders` pod that never becomes Ready, caught by `progressDeadlineSeconds` and the `SagaRolloutStuck` alert). The tour also describes a third drill, the loss of a worker node, which was not run. A real incident came on top: the JetStream store filled up and every publish failed, fixed by capping each stream's size and alerting on JetStream storage. Each leaves timestamped evidence and the author's notes under `docs/evidence/drills/`. KEDA scales `payments` on the lag of its NATS consumer, shown under load. See [ADR 0012](docs/adr/0012-keda-autoscaling-on-nats-lag.md).
+
+The first line makes the cluster follow the drill branch, the second builds the checked-out code as `drill-<sha>` and kind-loads it (never pushed), and `make drill-evidence` snapshots apps, rollout, events, nodes, alerts, metrics, emails and git into `docs/evidence/drills/<name>/`.
+
+```sh
+git switch day6/drills && ARGOCD_REVISION=day6/drills make local-up
+make drill-image SVC=orders
+make drill-evidence DRILL=payment-outage PHASE=during
+make drill-evidence DRILL=payment-outage PHASE=after
+```
+
+The drills use the branch `day6/drills` while it exists; after the merge, any drill branch works the same way with `ARGOCD_REVISION=<branch>`.
+
+To run the drills, work through the guided tour: [docs/day6-tour.md](docs/day6-tour.md).
+
+### Evidence
+
+| Folder | What happened |
+|---|---|
+| [`payment-outage`](docs/evidence/drills/payment-outage/) | Drill: every payment fails; alert, email and compensation |
+| [`bad-rollout`](docs/evidence/drills/bad-rollout/) | Drill: an `orders` pod that never becomes Ready; the rollout stalls, old pods keep serving |
+| [`keda`](docs/evidence/drills/keda/) | `payments` scales on consumer lag under load, then back down |
+| [`jetstream-full`](docs/evidence/drills/jetstream-full/) | Incident: the JetStream store filled up and orders returned 503 |
+
+No postmortems were written; [`docs/postmortems/TEMPLATE.md`](docs/postmortems/TEMPLATE.md) is ready for them.
+
 ## Decisions
 
 | ADR | Decision |
@@ -195,6 +223,7 @@ To understand every piece, and to run it yourself, work through the guided tour:
 | [0009](docs/adr/0009-network-policies-and-pod-security.md) | Pod Security Admission and default-deny NetworkPolicies |
 | [0010](docs/adr/0010-gitops-pull-model.md) | GitOps with Argo CD (pull model) |
 | [0011](docs/adr/0011-gcp-gke-cloud-sql.md) | One-off run on GKE with Cloud SQL, created by Terraform |
+| [0012](docs/adr/0012-keda-autoscaling-on-nats-lag.md) | KEDA scales payments on its NATS consumer lag |
 
 ## Delivery semantics
 
@@ -279,3 +308,14 @@ Before the roadmap continues, the author checks that they own this part:
 - [ ] Work through [docs/day5-tour.md](docs/day5-tour.md) top to bottom
 - [ ] Explain in own words: Workload Identity and why the proxy works with no ServiceAccount token, native sidecar, why the Gateway is deleted before `terraform destroy`, spot nodes, remote state and why it is a secret
 - [ ] Read ADR 0011 and be able to defend it
+
+## Day 6 checkpoint
+
+Before the roadmap continues, the author checks that they own this part:
+
+- [ ] `ARGOCD_REVISION=day6/drills make local-up`, all eight Argo CD Applications `Synced` and `Healthy`, and `make policy-test` → `POLICY OK` (KEDA's probes included)
+- [ ] Work through [docs/day6-tour.md](docs/day6-tour.md): the payment outage, the bad rollout and KEDA under load, with a notes file for each drill (the worker-node loss is optional)
+- [ ] After the pull request merges, `make local-up` (no `ARGOCD_REVISION`) so Argo CD tracks `main` again; otherwise every Application errors once `day6/drills` is deleted
+- [ ] After the drills, `git diff main -- deploy/local/values internal/orders` shows only the KEDA changes (`keda.yaml`, `nats.yaml`, `payments.yaml`), and `git grep -n -e 'drill-[0-9a-f]' -e 'FAILURE_RATE: "1"' -- deploy` finds nothing
+- [ ] Explain in own words: why Git is the only lever, what `progressDeadlineSeconds` does and why `SagaRolloutStuck` is needed, why both old `orders` pods keep serving, why compensation keeps stock consistent, what consumer lag is and why KEDA scales down slowly, why a StatefulSet pod does not move off a lost node, blameless, MTTD and MTTR
+- [ ] Read ADR 0012 and be able to defend it

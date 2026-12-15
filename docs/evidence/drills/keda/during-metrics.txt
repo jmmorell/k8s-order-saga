@@ -1,0 +1,24 @@
+# 2026-12-14T15:11:29Z sum by (result) (saga_payments_total)
+{result="failed"} = 19708
+# 2026-12-14T15:11:29Z sum by (result) (saga_inventory_operations_total)
+{result="rejected"} = 30425
+{result="released"} = 76044
+{result="reserved"} = 581649
+# 2026-12-14T15:11:29Z sum by (status, reason) (saga_orders_completed_total)
+{status="confirmed"} = 505605
+{reason="out_of_stock",status="cancelled"} = 30404
+{reason="payment_failed",status="cancelled"} = 75490
+# 2026-12-14T15:11:29Z saga:slo_good_ratio:rate5m
+saga:slo_good_ratio:rate5m{} = 1
+# 2026-12-14T15:12:24Z sum by (result) (saga_payments_total)
+{result="failed"} = 19811
+# 2026-12-14T15:12:24Z sum by (result) (saga_inventory_operations_total)
+{result="rejected"} = 30433
+{result="released"} = 76149
+{result="reserved"} = 581761
+# 2026-12-14T15:12:24Z sum by (status, reason) (saga_orders_completed_total)
+{status="confirmed"} = 505605
+{reason="out_of_stock",status="cancelled"} = 30412
+{reason="payment_failed",status="cancelled"} = 75588
+# 2026-12-14T15:12:24Z saga:slo_good_ratio:rate5m
+saga:slo_good_ratio:rate5m{} = 0.9745916515426497

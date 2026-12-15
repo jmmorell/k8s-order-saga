@@ -20,6 +20,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 12. [CI and supply chain](#12-ci-and-supply-chain)
 13. [Tooling and commands](#13-tooling-and-commands)
 14. [Google Cloud and Terraform](#14-google-cloud-and-terraform)
+15. [Failure drills and autoscaling](#15-failure-drills-and-autoscaling)
 
 ---
 
@@ -651,3 +652,30 @@ Day 5 (see [ADR 0011](adr/0011-gcp-gke-cloud-sql.md) and the [day-5 tour](day5-t
 - **What it is:** lets a pod act as a Google identity with no key file. The pod asks the node's GKE metadata server, which answers with a short-lived token for the pod's Kubernetes ServiceAccount; IAM roles can be granted to that ServiceAccount directly.
 - **In this project:** pool `<project>.svc.id.goog`; the proxy gets its credentials this way even though the ServiceAccount token is not mounted. `egress-cloudsql` lets it reach the metadata server (`169.254.169.252:988`).
 
+---
+
+## 15. Failure drills and autoscaling
+
+**Postmortem.**
+- **What it is:** a written account of an incident, made afterwards: summary, impact, timeline, detection, root cause, resolution, what went well or badly, and follow-ups.
+- **In this project:** `docs/postmortems/NNNN-<title>.md`, following `docs/postmortems/TEMPLATE.md`, one per drill. Every time and number in one comes from `docs/evidence/drills/<drill>/` or `git log`; what is missing is written `TODO(author)`. See the [day-6 tour](day6-tour.md).
+
+**Blameless.** A style of postmortem that describes what the system and the process did, not who made a mistake. The fix is then a change to the system (a check, an alert, a runbook), not to a person.
+
+**MTTD / MTTR.** Mean time to detect: the time the alert is FIRING (Prometheus `activeAt` plus the rule's `for`; the email is later because of Alertmanager grouping) minus the time Argo CD synced the break commit. Mean time to recover: the time the workload is healthy again (Argo CD `Healthy`, SLO back or rollout complete, from the evidence) minus the revert push time. In the drills each is measured once, from the evidence and the author's notes.
+
+**Progress deadline (`progressDeadlineSeconds`).**
+- **What it is:** how long a Deployment's rollout may go without progress before Kubernetes sets `Progressing=False` with reason `ProgressDeadlineExceeded`. It does not stop or undo the rollout; the old pods keep serving.
+- **In this cluster:** 180 seconds, a chart value (`charts/service/values.yaml`). The alert `SagaRolloutStuck` fires one minute after the condition appears, and Argo CD shows the Application `Degraded`.
+
+**KEDA.**
+- **What it is:** Kubernetes Event-driven Autoscaling, an add-on that scales Deployments on the state of an external system (a queue, a stream) rather than on CPU. It creates and drives a HorizontalPodAutoscaler from a ScaledObject.
+- **In this cluster:** installed in the namespace `keda` by `make local-up` (version in `deploy/local/versions.env`); it scales `payments` only. [ADR 0012](adr/0012-keda-autoscaling-on-nats-lag.md).
+
+**ScaledObject.**
+- **What it is:** the KEDA custom resource that names a Deployment, its minimum and maximum replicas, a polling interval and one or more triggers.
+- **In this cluster:** `payments` in `shop`: 1 to 3 replicas, polled every 10 seconds, trigger `nats-jetstream` on the consumer `payments` of the stream `INVENTORY` with a lag threshold of 10. Rendered by `charts/service/templates/scaledobject.yaml` from the `keda` block of `deploy/local/values/payments.yaml`. KEDA creates the HPA `keda-hpa-payments`; the Deployment has no `replicas`, so Argo CD does not fight the autoscaler.
+
+**Consumer lag.** The number of messages a JetStream stream holds for a durable consumer that it has not yet processed (the consumer's *pending* count). It is the number KEDA scales on: at 10 per replica, `payments` adds replicas. Scale-down is slow because the HPA's default stabilisation window keeps the highest recommendation of the last 300 seconds.
+
+**Toleration (`node.kubernetes.io/unreachable`).** Lets a pod stay on a node that carries a matching taint. Kubernetes adds a 300-second toleration for the `not-ready` and `unreachable` taints to every pod, so when a node is lost its pods are evicted only after five minutes. A StatefulSet pod whose volume is pinned to that node cannot be replaced elsewhere. See the node-loss drill in the [day-6 tour](day6-tour.md).

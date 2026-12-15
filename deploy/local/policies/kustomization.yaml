@@ -7,3 +7,4 @@ resources:
   - platform.yaml
   - observability.yaml
   - argocd.yaml
+  - keda.yaml

@@ -1,0 +1,12 @@
+# 2026-12-14T12:13:38Z curl /jsz?streams=1&consumers=1&config=1 (via port-forward svc/nats)
+storage 1073741926 max_storage 1073741824
+stream ORDERS msgs 1181575 bytes 538355345 first_ts 2026-12-10T09:38:34.067253368Z last_ts 2026-12-13T19:42:11.060079916Z max_bytes -1 max_age 604800000000000
+  consumer notifications pending 0 ack_pending 0
+  consumer inventory pending 0 ack_pending 0
+stream INVENTORY msgs 646608 bytes 288623348 first_ts 2026-12-10T09:38:39.896238191Z last_ts 2026-12-13T19:42:11.068405766Z max_bytes -1 max_age 604800000000000
+  consumer orders pending 0 ack_pending 0
+  consumer payments pending 0 ack_pending 1
+stream PAYMENTS msgs 561424 bytes 246763233 first_ts 2026-12-10T09:38:40.102320373Z last_ts 2026-12-13T19:42:10.77413275Z max_bytes -1 max_age 604800000000000
+  consumer orders pending 0 ack_pending 0
+  consumer inventory pending 0 ack_pending 0
+stream DLQ msgs 0 bytes 0 first_ts 0001-01-01T00:00:00Z last_ts 0001-01-01T00:00:00Z max_bytes -1 max_age 604800000000000

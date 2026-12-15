@@ -53,7 +53,8 @@ spec:
         - {protocol: TCP, port: 5432}
 ---
 # Clients on 4222; Prometheus scrapes the prometheus-nats-exporter sidecar on 7777 (prom-metrics).
-# The monitor port 8222 is only read by that sidecar, over localhost.
+# The monitor port 8222 is read by that sidecar over localhost and by the KEDA operator, which
+# scales payments on its consumer lag (ADR 0012).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -83,6 +84,15 @@ spec:
               app.kubernetes.io/name: prometheus
       ports:
         - {protocol: TCP, port: 7777}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keda-operator
+      ports:
+        - {protocol: TCP, port: 8222}
 ---
 # SMTP from notifications (order emails) and Alertmanager (saga alerts). The web UI and API
 # (8025) are only reached through kubectl port-forward.

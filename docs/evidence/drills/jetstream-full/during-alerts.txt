@@ -1,0 +1,5 @@
+# 2026-12-14T12:13:18Z ALERTS{team="saga"}
+ALERTS{alertname="OrdersStuckPending",alertstate="firing",severity="critical",team="saga"} = 1
+# 2026-12-14T12:13:18Z Prometheus http://localhost:19090/api/v1/alerts (team=saga)
+ALERTNAME  STATE  ACTIVEAT(UTC)  OTHER LABELS
+OrdersStuckPending  firing  2026-12-14T08:31:09.066653418Z  severity="critical"

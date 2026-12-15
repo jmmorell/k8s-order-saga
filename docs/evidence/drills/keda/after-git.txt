@@ -1,0 +1,12 @@
+# 2026-12-14T15:13:00Z git log --oneline -8
+3a477ce Revert "drill: payments latency 1000 ms (KEDA demonstration)"
+3983a3e drill: payments latency 1000 ms (KEDA demonstration)
+a30a7a1 docs(drills): bad-rollout evidence and notes
+f4721ef Revert "feat(orders): readiness checks the audit table"
+9d7f3b5 Revert "chore(orders): roll out drill-657ab52"
+a64e28a chore(orders): roll out drill-657ab52
+657ab52 feat(orders): readiness checks the audit table
+0b2d1ee docs(drills): payment-outage evidence and notes
+# 2026-12-14T15:13:00Z ARGOCD_REVISION of the root Application (spec.source.targetRevision, status.sync.revision)
+ARGOCD_REVISION=day6/drills
+synced=a30a7a14199f6aecc8015bf601c46a084b72346c

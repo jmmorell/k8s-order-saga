@@ -1,0 +1,59 @@
+# NetworkPolicies of keda (ADR 0012), the same shape as argocd: default-deny ingress, egress left
+# open (the operator calls the API server and reads the NATS monitor port, which nats-ingress
+# admits). Its components talk to each other: the metrics API server asks the operator for metric
+# values over gRPC on 9666.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: keda
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace
+  namespace: keda
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+---
+# The API server serves external.metrics.k8s.io (which the HPA that KEDA creates reads) from the
+# metrics API server; the chart's Service maps 443 to the pod's port 6443. As with the Prometheus
+# Operator's webhook in observability, the API server runs on the host network, so the source
+# cannot be named without an IP block; the allow is narrowed to this pod and port instead.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-apiserver-ingress
+  namespace: keda
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keda-operator-metrics-apiserver
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 6443}
+---
+# The API server calls the admission webhooks (ScaledObject, ScaledJob and TriggerAuthentication
+# validation); the chart's Service maps 443 to the pod's port 9443. failurePolicy is Ignore, so
+# without this allow every ScaledObject would be admitted unvalidated, after a timeout.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: admission-webhooks-ingress
+  namespace: keda
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keda-admission-webhooks
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 9443}

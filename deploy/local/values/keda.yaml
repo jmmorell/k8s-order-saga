@@ -1,0 +1,41 @@
+# KEDA (ADR 0012): the operator, its metrics API server and its admission webhooks, in namespace
+# keda, which enforces Pod Security restricted. Values for the kedacore/keda chart; the images are
+# the chart defaults, pinned by the chart version (KEDA_CHART_VERSION in versions.env).
+
+image:
+  # The tags are the chart's app version, never a moving tag: no need to pull them again.
+  pullPolicy: IfNotPresent
+
+# Pod Security restricted: non-root, seccomp RuntimeDefault, no capabilities, no privilege
+# escalation and a read-only root filesystem, on every pod and container. The chart's defaults
+# already do most of this; they are stated here so the namespace's level does not depend on them.
+podSecurityContext:
+  operator: &pod
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  metricServer: *pod
+  webhooks: *pod
+
+securityContext:
+  operator: &container
+    capabilities:
+      drop: [ALL]
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    seccompProfile:
+      type: RuntimeDefault
+  metricServer: *container
+  webhooks: *container
+
+# Sized for kind; the chart defaults (100m/100Mi requests, 1 CPU/1000Mi limits) are for real clusters.
+resources:
+  operator:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  metricServer:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  webhooks:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 128Mi}

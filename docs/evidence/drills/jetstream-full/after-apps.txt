@@ -1,0 +1,10 @@
+# 2026-12-14T12:15:34Z kubectl --context kind-order-saga -n argocd get applications.argoproj.io -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision
+NAME                 SYNC     HEALTH    REVISION
+policies             Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+root                 Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+saga-observability   Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+svc-inventory        Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+svc-loadgen          Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+svc-notifications    Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+svc-orders           Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b
+svc-payments         Synced   Healthy   2d33f7c112fa1b7830d551dc38b5176d5d7d795b

@@ -10,7 +10,7 @@ flowchart TB
     subgraph shop["shop"]
         orders["orders ×2"]
         inventory["inventory"]
-        payments["payments"]
+        payments["payments ×1-3<br/>(KEDA)"]
         notifications["notifications"]
         loadgen["loadgen"]
         gw["Gateway shop<br/>HTTPRoute orders"]
@@ -50,6 +50,10 @@ flowchart TB
         eg ~~~ envoy
     end
 
+    subgraph keda["keda"]
+        kedaop["KEDA operator,<br/>metrics API server,<br/>admission webhooks"]
+    end
+
     subgraph ks["kube-system"]
         dns["CoreDNS"]
         kindnet["kindnet (CNI)"]
@@ -65,4 +69,5 @@ flowchart TB
     shop ~~~ obs
     platform ~~~ argocd
     obs ~~~ egs
-    argocd ~~~ ks
+    argocd ~~~ keda
+    egs ~~~ ks

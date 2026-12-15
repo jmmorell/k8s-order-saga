@@ -1,6 +1,7 @@
-# Namespaces with their Pod Security Admission levels (ADR 0009): shop and platform enforce
-# restricted; the namespaces running third-party charts enforce baseline and warn and audit at
-# restricted. Every level is pinned to v1.37.
+# Namespaces with their Pod Security Admission levels (ADR 0009): shop, platform and keda enforce
+# restricted (KEDA's chart runs restricted-clean, ADR 0012); the other namespaces running
+# third-party charts enforce baseline and warn and audit at restricted. Every level is pinned to
+# v1.37.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -55,6 +56,18 @@ metadata:
   name: argocd
   labels:
     pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.37
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.37
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.37
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keda
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.37
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: v1.37

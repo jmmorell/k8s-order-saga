@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Creates the GKE cluster and the Cloud SQL instance with Terraform (infra/gcp, ADR 0011), then
-# installs NATS, Mailpit, the observability stack (with the deploy/gcp/values overlay), the GKE
-# Gateway and Argo CD, and hands the workload to Argo CD's app-of-apps (deploy/gcp/root.yaml).
+# installs NATS, Mailpit, KEDA, the observability stack (with the deploy/gcp/values overlay), the
+# GKE Gateway and Argo CD, and hands the workload to Argo CD's app-of-apps (deploy/gcp/root.yaml).
 # Needs GCP_PROJECT and TF_STATE_BUCKET (an existing GCS bucket); ARGOCD_REVISION (default main) is
 # the Git revision Argo CD tracks. Safe to re-run: Terraform converges, the Secrets are created only
 # if absent and every chart is a helm upgrade. GCP_DRY_RUN=1 prints the commands instead.
@@ -143,6 +143,7 @@ ensure_postgres_secret
 ensure_grafana_secret
 install_nats
 install_mailpit
+install_keda
 wait_platform
 install_observability
 apply_gateway

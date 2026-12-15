@@ -1,4 +1,4 @@
-.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check tf-check gcp-up gcp-smoke gcp-policy-test gcp-evidence gcp-down
+.PHONY: test test-short lint build up down logs smoke order dlq chart-test local-up local-down local-status local-smoke local-dlq local-reload grafana prom alerts rules-test drill-image drill-evidence obs-check secrets-scan policy-test ci-local argocd diagrams diagrams-check tf-check gcp-up gcp-smoke gcp-policy-test gcp-evidence gcp-down
 
 test:
 	go test -race ./...
@@ -94,6 +94,17 @@ rules-test:
 	@. ./deploy/local/versions.env && docker run --rm \
 	  -v "$(CURDIR)/charts/saga-observability/rules:/rules:ro" -w /rules \
 	  --entrypoint promtool "$$PROMETHEUS_IMAGE" test rules saga.rules.test.yaml
+
+# Builds one service from the checked-out (clean) tree as drill-<short-sha>, loads it into kind and
+# points deploy/local/values/<SVC>.yaml at it; commits nothing and never pushes the image.
+drill-image:
+	@test -n "$(SVC)" || { echo "usage: make drill-image SVC=<orders|inventory|payments|notifications|loadgen>" >&2; exit 1; }
+	./scripts/drill-image.sh "$(SVC)"
+
+# Snapshots the kind cluster into docs/evidence/drills/<DRILL>/<PHASE>-*.txt; PHASE is during or after.
+drill-evidence:
+	@test -n "$(DRILL)" && test -n "$(PHASE)" || { echo "usage: make drill-evidence DRILL=<name> PHASE=<during|after>" >&2; exit 1; }
+	./scripts/drill-evidence.sh "$(DRILL)" "$(PHASE)"
 
 # Runs every dashboard and rule query against the live Prometheus; prints OBS OK.
 obs-check:

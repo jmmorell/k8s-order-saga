@@ -3,6 +3,7 @@ image:
   tag: dev
   pullPolicy: IfNotPresent
 
+# Ignored when keda.enabled: the ScaledObject owns the replica count.
 replicaCount: 1
 port: 8080
 
@@ -30,6 +31,9 @@ resources:
 
 terminationGracePeriodSeconds: 30
 
+# Argo CD and SagaRolloutStuck see a stalled rollout after this many seconds.
+progressDeadlineSeconds: 180
+
 # Cloud SQL Auth Proxy as a native sidecar (initContainer with restartPolicy: Always), used on GKE
 # (ADR 0011). It listens on 127.0.0.1:5432 and authenticates through Workload Identity. The image
 # is the same reference as CLOUD_SQL_PROXY_IMAGE in deploy/local/versions.env (chart-test checks).
@@ -44,3 +48,13 @@ cloudSqlProxy:
     limits:
       cpu: 200m
       memory: 64Mi
+
+# KEDA autoscaling (ADR 0012). When enabled the chart renders a ScaledObject for the Deployment
+# and leaves spec.replicas out of it. triggers is a list of KEDA triggers, passed through verbatim.
+keda:
+  enabled: false
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 30
+  cooldownPeriod: 300
+  triggers: []

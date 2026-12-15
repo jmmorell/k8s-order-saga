@@ -194,10 +194,10 @@ flowchart LR
     end
 
     subgraph js["NATS JetStream streams"]
-        ORDERS[("ORDERS<br/>orders.*")]
-        INVENTORY[("INVENTORY<br/>inventory.*")]
-        PAYMENTS[("PAYMENTS<br/>payments.*")]
-        DLQ[("DLQ<br/>dlq.&gt;")]
+        ORDERS[("ORDERS<br/>orders.*<br/>max 200 MiB")]
+        INVENTORY[("INVENTORY<br/>inventory.*<br/>max 200 MiB")]
+        PAYMENTS[("PAYMENTS<br/>payments.*<br/>max 200 MiB")]
+        DLQ[("DLQ<br/>dlq.&gt;<br/>max 100 MiB")]
     end
 
     subgraph cons["Durable consumers"]
@@ -222,6 +222,8 @@ flowchart LR
 ```
 
 `inventory.released` has no consumer: it is the record that the compensation happened, visible in traces and in the INVENTORY stream.
+
+Every stream keeps messages for at most 7 days and discards the oldest ones when it reaches its size cap. The caps add up to 700 MiB of the 1 GiB JetStream store, which leaves about 30 % as headroom: a full store makes every publish fail. `NatsJetStreamStorageHigh` fires at 80 %.
 
 ## 5. Order states
 
@@ -441,7 +443,7 @@ sequenceDiagram
 
     Dev->>GH: merge pull request
     GH->>CI: push to main
-    CI->>CI: lint, test, charts, secrets,<br/>bump-script, actionlint
+    CI->>CI: lint, test, charts, secrets,<br/>bump-script, terraform, actionlint
     Dev->>RL: gh workflow run release.yml --ref main
     loop each of the five services
         RL->>RL: build amd64 + arm64
@@ -454,7 +456,7 @@ sequenceDiagram
     A->>K: apply Deployments with the new tag
     K->>GHCR: pull images
     K->>K: rolling update, old pod kept until new is Ready
-    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 600 s.<br/>Fix: git revert the bump and push.
+    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 180 s.<br/>Fix: git revert the bump and push.
 ```
 
 ## 12. GCP deployment: GKE and Cloud SQL

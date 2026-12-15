@@ -17,7 +17,7 @@ flowchart TB
 
     gw --> orders
     saga <-->|"events"| nats[("NATS JetStream")]
-    saga --> pg[("Postgres<br/>one database per service")]
+    saga --> pg[("Postgres<br/>one database per stateful service")]
     saga -->|"OTLP"| otel["OTel Collector"]
 
     subgraph obs["Observability"]
@@ -49,7 +49,7 @@ Twelve more diagrams (saga flow, event topology, NetworkPolicies, GitOps, GKE) a
 - **Day 2:** a kind cluster, one generic Helm chart for every service, Gateway API with Envoy Gateway. [Tour](docs/day2-tour.md)
 - **Day 3:** OpenTelemetry traces, metrics and logs into Tempo, Prometheus and Loki; a dashboard, an SLO and alerts. [Tour](docs/day3-tour.md)
 - **Day 4:** Pod Security Admission, default-deny NetworkPolicies, CI, and GitOps with Argo CD. [Tour](docs/day4-tour.md)
-- **Day 5:** one run on GKE with Cloud SQL through the Auth Proxy and Workload Identity, all created by Terraform and destroyed after. [Tour](docs/day5-tour.md), [evidence](docs/evidence/gcp/)
+- **Day 5:** one run on GKE with Cloud SQL through the Auth Proxy and Workload Identity, the infrastructure created by Terraform and destroyed after. [Tour](docs/day5-tour.md), [evidence](docs/evidence/gcp/)
 - **Day 6:** failure drills through Git (a payment outage, a bad rollout), a real incident (JetStream full) and its fix, and KEDA scaling on NATS lag. [Tour](docs/day6-tour.md), [evidence](docs/evidence/drills/)
 
 ## Decisions

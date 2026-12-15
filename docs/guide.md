@@ -4,6 +4,10 @@ The full reference behind the [README](../README.md): how to run the saga on Doc
 
 ## The saga
 
+A customer posts an order to `orders`. There is no orchestrator: each service reacts to the events of the others. `inventory` reserves stock, `payments` simulates a charge, and `orders` closes the order as `CONFIRMED` or `CANCELLED`. When a payment fails, `inventory` releases the stock it reserved (compensation). `notifications` emails the final result to Mailpit, and `loadgen` produces a steady stream of random orders.
+
+The application is the workload for a Kubernetes portfolio: later days add kind, Envoy Gateway, observability, GitOps and a GKE deployment. Each service has its own database (one Postgres server, three logical databases) and ships as a small distroless image.
+
 ```
 POST /orders ─► orders: save PENDING ─► orders.created
 orders.created      ─► inventory ─► inventory.reserved | inventory.rejected

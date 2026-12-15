@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"os"
 	"sync"
 	"testing"
@@ -167,6 +168,39 @@ func TestOrderCreated_InvalidQuantityIsPermanent(t *testing.T) {
 		orderCreated(t, uuid.New(), events.Item{SKU: "SKU-001", Qty: -5}))
 	require.ErrorIs(t, err, events.ErrPermanent)
 	require.Equal(t, 1000, e.stock(t, "SKU-001"))
+}
+
+// The orders API enforces the same limits, but an event can come from any NATS publisher.
+func TestOrderCreated_OverLimitItemsArePermanent(t *testing.T) {
+	e := setup(t)
+	tooMany := make([]events.Item, 21)
+	for i := range tooMany {
+		tooMany[i] = events.Item{SKU: "SKU-001", Qty: 1}
+	}
+	for name, items := range map[string][]events.Item{
+		"quantity over 100":  {{SKU: "SKU-001", Qty: 101}},
+		"more than 20 items": tooMany,
+		// The sum wraps to a negative quantity, which would add stock.
+		"sum overflows": {{SKU: "SKU-001", Qty: math.MaxInt}, {SKU: "SKU-001", Qty: math.MaxInt - 999}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := e.svc.HandleOrderCreated(context.Background(), orderCreated(t, uuid.New(), items...))
+			require.ErrorIs(t, err, events.ErrPermanent)
+			require.Equal(t, 1000, e.stock(t, "SKU-001"))
+			require.Equal(t, 0, e.reservationCount(t))
+		})
+	}
+}
+
+func TestOrderCreated_LargestAllowedOrderIsReserved(t *testing.T) {
+	e := setup(t)
+	items := make([]events.Item, 20)
+	for i := range items {
+		items[i] = events.Item{SKU: "SKU-001", Qty: 1}
+	}
+	items[0].Qty = 100
+	require.NoError(t, e.svc.HandleOrderCreated(context.Background(), orderCreated(t, uuid.New(), items...)))
+	require.Equal(t, 1000-119, e.stock(t, "SKU-001"))
 }
 
 func TestOrderCreated_DuplicateDeliveryReservesOnce(t *testing.T) {

@@ -465,7 +465,7 @@ You should see two pods: the new one on `...payments:0000000`, not ready, waitin
 make local-smoke
 ```
 
-You should see `SMOKE OK`. **Why it says Progressing, not Degraded.** Argo CD takes its health from the Deployment, and the Deployment only declares failure once its `progressDeadlineSeconds` (600 s, the default) has passed without progress. About 10 minutes after the sync, the watch shows `Degraded` (measured: 11.5 minutes after the push). An alert or a drill script must expect those 10 minutes.
+You should see `SMOKE OK`. **Why it says Progressing, not Degraded.** Argo CD takes its health from the Deployment, and the Deployment only declares failure once its `progressDeadlineSeconds` has passed without progress. The chart sets it to 180 s since day 6, so the watch shows `Degraded` about 3 minutes after the sync. On day 4 it was still the Kubernetes default of 600 s (measured then: 11.5 minutes after the push).
 
 **Rollback.** Revert the commit and push. Do not wait for `Degraded`; this works at any point:
 

@@ -2,7 +2,7 @@
 
 Every element and concept in the local Kubernetes cluster (`kind-order-saga`) and in the one-off GKE run, what it means, and where to find it in this cluster or this repository. Terms are grouped by topic and sorted alphabetically within each group. *Italics* point to another entry.
 
-For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Helm, Gateway), [day 3](day3-tour.md) (observability), [day 4](day4-tour.md) (security, GitOps) and [day 5](day5-tour.md) (GKE, Cloud SQL, Terraform). The design decisions are in the [ADRs](adr/).
+For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Helm, Gateway), [day 3](day3-tour.md) (observability), [day 4](day4-tour.md) (security, GitOps), [day 5](day5-tour.md) (GKE, Cloud SQL, Terraform) and [day 6](day6-tour.md) (failure drills, KEDA). The design decisions are in the [ADRs](adr/).
 
 ## Contents
 
@@ -54,7 +54,8 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
   - Gateway API: `GatewayClass`, `Gateway`, `HTTPRoute`;
   - Envoy Gateway: `EnvoyProxy`;
   - Prometheus Operator: `Prometheus`, `Alertmanager`, `ServiceMonitor`, `PodMonitor`, `PrometheusRule`;
-  - Argo CD: `Application`.
+  - Argo CD: `Application`;
+  - KEDA: `ScaledObject`.
 
   CRDs are why the platform charts must be installed before anything that uses them ([ADR 0010](adr/0010-gitops-pull-model.md)).
 
@@ -102,6 +103,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 | `platform` | *NATS*, *Postgres*, *Mailpit* | `restricted` | default-deny in and out |
 | `observability` | *OTel Collector*, *Prometheus*, *Alertmanager*, *Grafana*, *Tempo*, *Loki*, *kube-state-metrics*, *Prometheus Operator* | `baseline` | default-deny in |
 | `argocd` | *Argo CD* | `baseline` | default-deny in |
+| `keda` | *KEDA* operator, metrics API server and admission webhooks | `restricted` | default-deny in |
 | `envoy-gateway-system` | *Envoy Gateway* controller and the *Envoy proxy* | `baseline` | open |
 | `kube-system` | *CoreDNS*, *kindnet*, *kube-proxy*, *metrics-server*, control-plane pods | not set | open |
 | `local-path-storage` | *local-path provisioner* | not set | open |
@@ -117,7 +119,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 
 **Deployment.**
 - **What it is:** a workload for stateless pods. It keeps N replicas running and replaces them with a rolling update when the pod template changes.
-- **In this cluster:** the five services; `mailpit`; `kps-grafana`, `kps-operator`, `kps-kube-state-metrics` and `otel-collector`; `envoy-gateway` and the Envoy proxy; the Argo CD server, repo-server, redis and applicationset-controller.
+- **In this cluster:** the five services; `mailpit`; `kps-grafana`, `kps-operator`, `kps-kube-state-metrics` and `otel-collector`; `envoy-gateway` and the Envoy proxy; the Argo CD server, repo-server, redis and applicationset-controller; the KEDA operator, metrics API server and admission webhooks.
 
 **Image.**
 - **What it is:** a packaged filesystem plus a start command.
@@ -133,11 +135,11 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 - **What it is:** the object a *Deployment* creates for each version of its pod template. It keeps the replica count for that version.
 - **In this cluster:** during a rollout, the old and new ReplicaSets coexist. That is what keeps the old payments pod serving in the bad-rollout drill.
 
-**Replica.** One copy of a pod. `orders` runs 2; everything else runs 1.
+**Replica.** One copy of a pod. `orders` runs 2, `payments` runs 1 to 3 (set by *KEDA*), and everything else runs 1.
 
 **Rollout.**
 - **What it is:** a Deployment moving from one ReplicaSet to the next.
-- **In this cluster:** `kubectl rollout status` waits for it, and `kubectl rollout restart` forces new pods, which is what `make local-reload` does. A rollout that cannot finish stops at the *progress deadline* (600 s by default) and Argo CD marks the Application *Degraded*.
+- **In this cluster:** `kubectl rollout status` waits for it, and `kubectl rollout restart` forces new pods, which is what `make local-reload` does. A rollout that cannot finish passes its *progress deadline* (180 s in the service chart) and Argo CD marks the Application *Degraded*.
 
 **Sidecar.** A helper container next to the main one in the same pod. Examples: the NATS `reloader` and `promExporter`, and Grafana's dashboard loader.
 
@@ -218,11 +220,11 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 
 **NetworkPolicy.**
 - **What it is:** a firewall rule for pods, selected by labels. With no policy, all traffic is allowed. Once a policy selects a pod for a direction, only what is listed is allowed.
-- **In this cluster:** 19 policies in `deploy/local/policies/`, deployed by Argo CD. The traffic matrix is in [ADR 0009](adr/0009-network-policies-and-pod-security.md).
+- **In this cluster:** 23 policies in `deploy/local/policies/`, deployed by Argo CD. The traffic matrix is in [ADR 0009](adr/0009-network-policies-and-pod-security.md).
 
 **Default-deny.** A *NetworkPolicy* that selects every pod and allows nothing. The explicit allows are layered on top of it.
 
-**Egress / ingress (traffic).** Outgoing and incoming connections of a pod. `shop` and `platform` deny both by default; `observability` and `argocd` deny only ingress.
+**Egress / ingress (traffic).** Outgoing and incoming connections of a pod. `shop` and `platform` deny both by default; `observability`, `argocd` and `keda` deny only ingress.
 
 **NodePort.**
 - **What it is:** a Service type that opens the same port on every node.
@@ -330,7 +332,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 
 **restricted (Pod Security level).**
 - **What it is:** the strict level. It requires non-root, no privilege escalation, all capabilities dropped and a seccomp profile.
-- **In this cluster:** enforced in `shop` and `platform`.
+- **In this cluster:** enforced in `shop`, `platform` and `keda`.
 
 **runAsNonRoot / runAsUser / fsGroup.**
 - **What they are:** run the container as a non-root user id, and own mounted volumes with a given group.
@@ -374,7 +376,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 
 **Chart (Helm chart).**
 - **What it is:** a package of Kubernetes templates plus default values.
-- **In this cluster:** `charts/service` (one generic chart for all five Go services, [ADR 0006](adr/0006-generic-helm-chart.md)) and `charts/saga-observability` (the dashboard and alert rules). The upstream charts are NATS, kube-prometheus-stack, Tempo, Loki, OTel Collector, Envoy Gateway, metrics-server and Argo CD.
+- **In this cluster:** `charts/service` (one generic chart for all five Go services, [ADR 0006](adr/0006-generic-helm-chart.md)) and `charts/saga-observability` (the dashboard and alert rules). The upstream charts are NATS, kube-prometheus-stack, Tempo, Loki, OTel Collector, Envoy Gateway, metrics-server, KEDA and Argo CD.
 
 **GitOps.** Git is the source of truth for what runs, and a controller in the cluster pulls changes from it. Nobody runs `kubectl apply` by hand.
 
@@ -423,7 +425,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 - **In this cluster:** republishing the same event gives the same ID, and JetStream drops the duplicate (`Nats-Msg-Id`).
 
 **DLQ (dead-letter queue).**
-- **What it is:** where a message goes after 5 failed deliveries, or on a permanent error.
+- **What it is:** where a message goes after 5 failed deliveries, or on a permanent error, for example an `orders.created` event with more than 20 items or a quantity outside 1 to 100.
 - **In this cluster:** stream `DLQ`, subjects `dlq.<durable>.<subject>` (`make local-dlq`).
 
 **Event / subject.**
@@ -450,7 +452,9 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 
 **Saga.** A business process spread over several services, each committing locally and publishing an event. Here: order → reserve stock → charge → confirm or cancel.
 
-**Stream.** A JetStream store for a set of subjects: `ORDERS`, `INVENTORY`, `PAYMENTS`, `DLQ`.
+**Stream.**
+- **What it is:** a JetStream store for a set of subjects.
+- **In this cluster:** `ORDERS`, `INVENTORY` and `PAYMENTS`, capped at 200 MiB each, and `DLQ`, capped at 100 MiB. Messages are kept for at most 7 days, and a full stream discards the oldest ones. The caps were added after the store filled up on day 6 and every publish failed.
 
 **The five services:**
 - `orders`: the HTTP API, which also closes the saga;
@@ -465,7 +469,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 
 **Alert / alerting rule.**
 - **What it is:** a PromQL condition that, once true for a while, fires.
-- **In this cluster:** `PaymentErrorRateHigh`, `EventsDeadLettered`, `OrdersStuckPending`, `SagaSLOFastBurn` and `SagaSLOSlowBurn`, in `charts/saga-observability/rules/saga.rules.yaml`.
+- **In this cluster:** `PaymentErrorRateHigh`, `EventsDeadLettered`, `OrdersStuckPending`, `SagaRolloutStuck`, `NatsJetStreamStorageHigh`, `SagaSLOFastBurn` and `SagaSLOSlowBurn`, in `charts/saga-observability/rules/saga.rules.yaml`.
 
 **Alertmanager.**
 - **What it is:** receives firing alerts, groups them and routes them.
@@ -564,7 +568,7 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 **GitHub Actions.**
 - **What it is:** GitHub's CI.
 - **In this cluster:**
-  - `ci.yml` runs on every push: lint, race tests, chart and rule tests, the secret scan, actionlint and the bump test.
+  - `ci.yml` runs on every push: lint, race tests, chart and rule tests, the secret scan, the Terraform check, actionlint and the bump test.
   - `release.yml` runs build and scan on PRs. On manual dispatch it also pushes the images and commits the tag.
 
 **Image tag bump.** The release job runs `scripts/bump-image-tag.sh <short-sha>` and commits the new `image.tag` to `main`, and Argo CD rolls it out. The tag `dev` means "built locally by `local-up`".
@@ -592,6 +596,8 @@ For the hands-on view, see the guided tours: [day 2](day2-tour.md) (cluster, Hel
 | kind cluster | `local-up`, `local-down`, `local-status`, `local-smoke`, `local-reload`, `local-dlq` |
 | UIs | `grafana`, `prom`, `alerts`, `argocd` |
 | Checks on the running cluster | `obs-check`, `policy-test` |
+| Failure drills (day 6) | `drill-image`, `drill-evidence` |
+| Docs | `diagrams`, `diagrams-check` |
 | GKE and Terraform (day 5) | `tf-check`, `gcp-up`, `gcp-smoke`, `gcp-policy-test`, `gcp-evidence`, `gcp-down` |
 
 **Smoke test.** A quick end-to-end check: one confirmed and one cancelled order, plus their emails. Prints `SMOKE OK`.
@@ -658,7 +664,7 @@ Day 5 (see [ADR 0011](adr/0011-gcp-gke-cloud-sql.md) and the [day-5 tour](day5-t
 
 **Postmortem.**
 - **What it is:** a written account of an incident, made afterwards: summary, impact, timeline, detection, root cause, resolution, what went well or badly, and follow-ups.
-- **In this project:** `docs/postmortems/NNNN-<title>.md`, following `docs/postmortems/TEMPLATE.md`, one per drill. Every time and number in one comes from `docs/evidence/drills/<drill>/` or `git log`; what is missing is written `TODO(author)`. See the [day-6 tour](day6-tour.md).
+- **In this project:** `docs/postmortems/NNNN-<title>.md`, following `docs/postmortems/TEMPLATE.md`. None is written yet: the evidence and notes of the drills are in `docs/evidence/drills/`. Every time and number in one comes from `docs/evidence/drills/<drill>/` or `git log`; what is missing is written `TODO(author)`. See the [day-6 tour](day6-tour.md).
 
 **Blameless.** A style of postmortem that describes what the system and the process did, not who made a mistake. The fix is then a change to the system (a check, an alert, a runbook), not to a person.
 

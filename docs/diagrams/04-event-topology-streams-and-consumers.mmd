@@ -6,10 +6,10 @@ flowchart LR
     end
 
     subgraph js["NATS JetStream streams"]
-        ORDERS[("ORDERS<br/>orders.*")]
-        INVENTORY[("INVENTORY<br/>inventory.*")]
-        PAYMENTS[("PAYMENTS<br/>payments.*")]
-        DLQ[("DLQ<br/>dlq.&gt;")]
+        ORDERS[("ORDERS<br/>orders.*<br/>max 200 MiB")]
+        INVENTORY[("INVENTORY<br/>inventory.*<br/>max 200 MiB")]
+        PAYMENTS[("PAYMENTS<br/>payments.*<br/>max 200 MiB")]
+        DLQ[("DLQ<br/>dlq.&gt;<br/>max 100 MiB")]
     end
 
     subgraph cons["Durable consumers"]

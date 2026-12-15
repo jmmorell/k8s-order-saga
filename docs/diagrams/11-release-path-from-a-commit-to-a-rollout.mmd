@@ -10,7 +10,7 @@ sequenceDiagram
 
     Dev->>GH: merge pull request
     GH->>CI: push to main
-    CI->>CI: lint, test, charts, secrets,<br/>bump-script, actionlint
+    CI->>CI: lint, test, charts, secrets,<br/>bump-script, terraform, actionlint
     Dev->>RL: gh workflow run release.yml --ref main
     loop each of the five services
         RL->>RL: build amd64 + arm64
@@ -23,4 +23,4 @@ sequenceDiagram
     A->>K: apply Deployments with the new tag
     K->>GHCR: pull images
     K->>K: rolling update, old pod kept until new is Ready
-    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 600 s.<br/>Fix: git revert the bump and push.
+    Note over A,K: Synced + Healthy.<br/>A bad tag stays Progressing,<br/>Degraded after 180 s.<br/>Fix: git revert the bump and push.

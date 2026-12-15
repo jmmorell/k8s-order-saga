@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/jmmorell/k8s-order-saga/inventory
-  tag: "f301aef"
+  tag: "10e0417"
 
 secretEnv:
   - name: POSTGRES_PASSWORD

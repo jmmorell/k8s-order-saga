@@ -591,7 +591,7 @@ You should see, in order:
 3. All eight Applications `Synced` and `Healthy`, with `payments` at one replica.
 4. `kind-order-saga`.
 
-Stop the port-forwards in your terminals with Ctrl-C. After the pull request merges, run `make local-up` (without `ARGOCD_REVISION`) so Argo CD tracks `main` again; otherwise every Application shows an error once the branch `day6/drills` is deleted. Then read the drafts when they arrive, and see the [day-6 checkpoint in the README](../README.md#day-6-checkpoint).
+Stop the port-forwards in your terminals with Ctrl-C. After the pull request merges, run `make local-up` (without `ARGOCD_REVISION`) so Argo CD tracks `main` again; otherwise every Application shows an error once the branch `day6/drills` is deleted. Then read the drafts when they arrive, and see the [day-6 checkpoint](checkpoints.md#day-6-checkpoint).
 
 ## Going further
 

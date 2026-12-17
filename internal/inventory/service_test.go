@@ -171,7 +171,7 @@ func TestOrderCreated_InvalidQuantityIsPermanent(t *testing.T) {
 }
 
 // The orders API enforces the same limits, but an event can come from any NATS publisher.
-func TestOrderCreated_OverLimitItemsArePermanent(t *testing.T) {
+func TestOrderCreated_InvalidItemsArePermanent(t *testing.T) {
 	e := setup(t)
 	tooMany := make([]events.Item, 21)
 	for i := range tooMany {
@@ -180,6 +180,9 @@ func TestOrderCreated_OverLimitItemsArePermanent(t *testing.T) {
 	for name, items := range map[string][]events.Item{
 		"quantity over 100":  {{SKU: "SKU-001", Qty: 101}},
 		"more than 20 items": tooMany,
+		"no items":           {},
+		"empty sku":          {{SKU: "", Qty: 1}},
+		"nul in sku":         {{SKU: "SKU\x00-1", Qty: 1}},
 		// The sum wraps to a negative quantity, which would add stock.
 		"sum overflows": {{SKU: "SKU-001", Qty: math.MaxInt}, {SKU: "SKU-001", Qty: math.MaxInt - 999}},
 	} {

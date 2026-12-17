@@ -98,17 +98,32 @@ func TestCreate_InvalidInputReturns400AndStoresNothing(t *testing.T) {
 	require.EqualValues(t, 0, e.streamMsgs(t, "ORDERS"))
 }
 
+// Clients see these messages in the 400 response.
 func TestValidate(t *testing.T) {
-	ok := orders.CreateOrderRequest{CustomerEmail: "a@b.c", Items: []events.Item{{SKU: "S", Qty: 1}}}
-	require.NoError(t, orders.Validate(ok))
-	bad := ok
-	bad.Items = []events.Item{{SKU: "", Qty: 1}}
-	require.Error(t, orders.Validate(bad))
-	bad.Items = make([]events.Item, 21)
-	for i := range bad.Items {
-		bad.Items[i] = events.Item{SKU: uuid.NewString(), Qty: 1}
+	ok := events.Item{SKU: "S", Qty: 1}
+	for name, tc := range map[string]struct {
+		email string
+		items []events.Item
+		want  string // empty: valid
+	}{
+		"valid":         {"a@b.c", []events.Item{ok}, ""},
+		"bad email":     {"nope", []events.Item{ok}, "customer_email must contain @"},
+		"no items":      {"a@b.c", nil, "items must have between 1 and 20 entries"},
+		"21 items":      {"a@b.c", make([]events.Item, 21), "items must have between 1 and 20 entries"},
+		"empty sku":     {"a@b.c", []events.Item{{SKU: "", Qty: 1}}, "item sku must not be empty"},
+		"nul in sku":    {"a@b.c", []events.Item{{SKU: "S\x00", Qty: 1}}, "item sku must not contain NUL"},
+		"qty too big":   {"a@b.c", []events.Item{{SKU: "S", Qty: 101}}, "item qty must be between 1 and 100"},
+		"duplicate sku": {"a@b.c", []events.Item{ok, ok}, "duplicate sku S"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := orders.Validate(orders.CreateOrderRequest{CustomerEmail: tc.email, Items: tc.items})
+			if tc.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.want)
+		})
 	}
-	require.Error(t, orders.Validate(bad))
 }
 
 func TestCreate_Valid202AndEventPublished(t *testing.T) {

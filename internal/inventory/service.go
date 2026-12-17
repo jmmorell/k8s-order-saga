@@ -43,16 +43,8 @@ func (s *Service) HandleOrderCreated(ctx context.Context, e events.Envelope) err
 	if err := e.Decode(&p); err != nil {
 		return err
 	}
-	if len(p.Items) == 0 {
-		return fmt.Errorf("order %s has no items: %w", e.OrderID, events.ErrPermanent)
-	}
-	if len(p.Items) > events.MaxItems {
-		return fmt.Errorf("order %s has %d items, more than %d: %w", e.OrderID, len(p.Items), events.MaxItems, events.ErrPermanent)
-	}
-	for _, it := range p.Items {
-		if it.Qty < 1 || it.Qty > events.MaxQty {
-			return fmt.Errorf("order %s has quantity %d for %s, not between 1 and %d: %w", e.OrderID, it.Qty, it.SKU, events.MaxQty, events.ErrPermanent)
-		}
+	if err := events.ValidateItems(p.Items); err != nil {
+		return fmt.Errorf("order %s: %w: %w", e.OrderID, err, events.ErrPermanent)
 	}
 
 	var (

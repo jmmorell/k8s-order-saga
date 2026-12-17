@@ -6,44 +6,18 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"github.com/jmmorell/k8s-order-saga/internal/payments"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/config"
-	"github.com/jmmorell/k8s-order-saga/internal/platform/logx"
-	"github.com/jmmorell/k8s-order-saga/internal/platform/telemetry"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/service"
 )
 
 func main() {
-	os.Exit(realMain())
+	os.Exit(service.Main("payments", run))
 }
 
-func realMain() int {
-	// Telemetry first, so the logger below can pick up the global log provider.
-	shutdown, err := telemetry.Setup(context.Background(), "payments")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "payments: telemetry setup:", err)
-		return 1
-	}
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := shutdown(ctx); err != nil {
-			fmt.Fprintln(os.Stderr, "payments: telemetry shutdown:", err)
-		}
-	}()
-
-	log := logx.New("payments", config.String("LOG_LEVEL", "info"))
-	if err := run(log); err != nil {
-		log.Error("payments stopped", "error", err)
-		return 1
-	}
-	return 0
-}
-
-func run(log *slog.Logger) error {
+func run(ctx context.Context, log *slog.Logger) error {
 	dbURL, err := config.Required("DATABASE_URL")
 	if err != nil {
 		return err
@@ -71,8 +45,6 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	if err := payments.Run(ctx, cfg, log); err != nil {
 		return fmt.Errorf("run: %w", err)
 	}

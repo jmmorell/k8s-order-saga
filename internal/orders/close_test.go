@@ -14,6 +14,7 @@ import (
 	"github.com/jmmorell/k8s-order-saga/internal/orders"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/logx"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/testinfra"
 )
 
 func (e env) pending(t *testing.T) uuid.UUID {
@@ -196,4 +197,20 @@ func TestLogs_TransitionsAtInfoRedeliveryAtDebug(t *testing.T) {
 	require.Equal(t, "DEBUG", re[0]["level"])
 	require.Equal(t, id, re[0]["order_id"])
 	require.Equal(t, string(events.OrderConfirmed), re[0]["subject"])
+}
+
+func TestLogs_TransitionAtInfoEvenWhenPublishFails(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	nc, js, err := events.Connect(ctx, testinfra.NATS(t), "closed")
+	require.NoError(t, err)
+	nc.Close()
+
+	var buf bytes.Buffer
+	broken := orders.NewService(e.pool, js, logx.NewWithWriter(&buf, "orders", "debug"))
+	result := mustEnv(t, events.PaymentFailed, e.pending(t), events.PaymentFailedPayload{Reason: events.ReasonDeclined})
+	for range 2 { // the second call is the redelivery: it does not log the transition again
+		require.Error(t, broken.HandleResult(ctx, result), "publish must fail")
+		require.Len(t, linesWith(logLines(t, &buf), "order cancelled"), 1)
+	}
 }

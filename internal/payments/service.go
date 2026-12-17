@@ -74,6 +74,7 @@ type payment struct {
 	ID          uuid.UUID
 	AmountCents int64
 	Status      string
+	Reason      string // why the charge failed; empty when it succeeded
 }
 
 // HandleInventoryReserved charges the order once and publishes the stored
@@ -115,8 +116,8 @@ func (s *Service) HandleInventoryReserved(ctx context.Context, e events.Envelope
 		}
 		created = tag.RowsAffected() == 1
 		if err := tx.QueryRow(ctx,
-			`SELECT id, amount_cents, status FROM payments WHERE order_id = $1`, e.OrderID).
-			Scan(&p.ID, &p.AmountCents, &p.Status); err != nil {
+			`SELECT id, amount_cents, status, COALESCE(reason, '') FROM payments WHERE order_id = $1`, e.OrderID).
+			Scan(&p.ID, &p.AmountCents, &p.Status, &p.Reason); err != nil {
 			return fmt.Errorf("read payment: %w", err)
 		}
 		return nil
@@ -125,49 +126,27 @@ func (s *Service) HandleInventoryReserved(ctx context.Context, e events.Envelope
 		return err
 	}
 
-	// Count right after the commit: a failed publish is redelivered with
-	// created=false, so counting after it would lose the payment.
-	if created {
-		result := "failed"
-		if p.Status == statusSucceeded {
-			result = "succeeded"
-		}
-		recordPayment(ctx, result)
-	}
+	return events.Announce(ctx, s.js, s.log, e, p.outcome(), created)
+}
+
+// outcome returns the event, log line and metric that announce the stored payment.
+func (p payment) outcome() events.Outcome {
 	if p.Status == statusSucceeded {
-		if err := s.publish(ctx, events.PaymentSucceeded, e,
-			events.PaymentSucceededPayload{PaymentID: p.ID, AmountCents: p.AmountCents}); err != nil {
-			return err
+		return events.Outcome{
+			Subject: events.PaymentSucceeded,
+			Payload: events.PaymentSucceededPayload{PaymentID: p.ID, AmountCents: p.AmountCents},
+			Message: "payment succeeded",
+			Attrs:   []any{"payment_id", p.ID.String(), "amount_cents", p.AmountCents},
+			Record:  func(ctx context.Context) { recordPayment(ctx, "succeeded") },
 		}
-		if created {
-			s.log.InfoContext(ctx, "payment succeeded", "order_id", e.OrderID.String(),
-				"payment_id", p.ID.String(), "amount_cents", p.AmountCents)
-		} else {
-			s.logRepublished(ctx, e, events.PaymentSucceeded)
-		}
-		return nil
 	}
-	if err := s.publish(ctx, events.PaymentFailed, e, events.PaymentFailedPayload{Reason: events.ReasonDeclined}); err != nil {
-		return err
+	return events.Outcome{
+		Subject: events.PaymentFailed,
+		Payload: events.PaymentFailedPayload{Reason: p.Reason},
+		Message: "payment failed",
+		Attrs:   []any{"reason", p.Reason},
+		Record:  func(ctx context.Context) { recordPayment(ctx, "failed") },
 	}
-	if created {
-		s.log.InfoContext(ctx, "payment failed", "order_id", e.OrderID.String(), "reason", events.ReasonDeclined)
-	} else {
-		s.logRepublished(ctx, e, events.PaymentFailed)
-	}
-	return nil
-}
-
-func (s *Service) logRepublished(ctx context.Context, e events.Envelope, subject events.Subject) {
-	s.log.DebugContext(ctx, "re-published stored outcome", "order_id", e.OrderID.String(), "subject", string(subject))
-}
-
-func (s *Service) publish(ctx context.Context, subject events.Subject, cause events.Envelope, payload any) error {
-	out, err := events.New(subject, cause.OrderID, payload)
-	if err != nil {
-		return err
-	}
-	return events.Publish(ctx, s.js, out)
 }
 
 // Run starts the service and blocks until ctx ends.

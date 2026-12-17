@@ -105,3 +105,5 @@ make local-up           # kind: the cluster, the platform and Argo CD, which dep
 ```
 
 Everything else (GKE, the drills, every make target) is in the [guide](docs/guide.md); the author's day-by-day self-checks are in [docs/checkpoints.md](docs/checkpoints.md).
+
+Branches, commits, pull requests and releases follow [CONTRIBUTING.md](CONTRIBUTING.md).

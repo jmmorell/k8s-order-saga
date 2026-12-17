@@ -392,6 +392,28 @@ func TestLogs_TransitionsAtInfoRedeliveryAtDebug(t *testing.T) {
 	require.NotEmpty(t, rejected[0]["reason"])
 }
 
+func TestLogs_TransitionsAtInfoEvenWhenPublishFails(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	nc, js, err := events.Connect(ctx, testinfra.NATS(t), "closed")
+	require.NoError(t, err)
+	nc.Close()
+
+	var buf bytes.Buffer
+	broken := inventory.NewService(e.pool, js, logx.NewWithWriter(&buf, "inventory", "debug"))
+	oid := uuid.New()
+	created := orderCreated(t, oid, events.Item{SKU: "SKU-001", Qty: 1})
+	for range 2 { // the second call is the redelivery: it does not log the transition again
+		require.Error(t, broken.HandleOrderCreated(ctx, created), "publish must fail")
+		require.Len(t, linesWith(logLines(t, &buf), "stock reserved"), 1)
+	}
+	for range 2 {
+		require.Error(t, broken.HandlePaymentFailed(ctx, paymentFailed(t, oid)), "publish must fail")
+		require.Len(t, linesWith(logLines(t, &buf), "stock released"), 1)
+	}
+	require.Empty(t, linesWith(logLines(t, &buf), "re-published stored outcome"), "nothing was published")
+}
+
 var reader *sdkmetric.ManualReader
 
 func TestMain(m *testing.M) {

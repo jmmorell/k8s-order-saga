@@ -170,6 +170,23 @@ func TestReserved_StoredOutcomeWinsOnRedelivery(t *testing.T) {
 	require.Equal(t, uuid.Nil, ok.OrderID, "no payments.succeeded is published")
 }
 
+// The event is built from the stored row (ADR 0003), reason included.
+func TestReserved_RedeliveryPublishesStoredReason(t *testing.T) {
+	e := setup(t)
+	oid := uuid.New()
+	_, err := e.pool.Exec(context.Background(),
+		`INSERT INTO payments (id, order_id, amount_cents, status, reason) VALUES ($1, $2, 2000, 'FAILED', 'card_expired')`,
+		uuid.New(), oid)
+	require.NoError(t, err)
+
+	require.NoError(t, e.service(0).HandleInventoryReserved(context.Background(), reserved(t, oid, 2000)))
+
+	_, msg := e.published(t, events.PaymentFailed)
+	var p events.PaymentFailedPayload
+	require.NoError(t, msg.Decode(&p))
+	require.Equal(t, "card_expired", p.Reason)
+}
+
 func TestReserved_LatencyHonoursContext(t *testing.T) {
 	e := setup(t)
 	svc := payments.NewService(e.pool, e.js, payments.Config{Latency: time.Minute}, slog.New(slog.DiscardHandler))
@@ -246,6 +263,23 @@ func TestLogs_TransitionsAtInfoRedeliveryAtDebug(t *testing.T) {
 	all = logLines(t, &failBuf)
 	require.Len(t, linesWith(all, "payment failed"), 1)
 	require.Len(t, linesWith(all, "re-published stored outcome"), 1)
+}
+
+func TestLogs_TransitionAtInfoEvenWhenPublishFails(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	nc, js, err := events.Connect(ctx, testinfra.NATS(t), "closed")
+	require.NoError(t, err)
+	nc.Close()
+
+	var buf bytes.Buffer
+	log := logx.NewWithWriter(&buf, "payments", "debug")
+	in := reserved(t, uuid.New(), 2000)
+	require.Error(t, payments.NewService(e.pool, js, payments.Config{}, log).HandleInventoryReserved(ctx, in), "publish must fail")
+	require.Len(t, linesWith(logLines(t, &buf), "payment succeeded"), 1)
+
+	require.NoError(t, payments.NewService(e.pool, e.js, payments.Config{}, log).HandleInventoryReserved(ctx, in), "redelivery")
+	require.Len(t, linesWith(logLines(t, &buf), "payment succeeded"), 1, "redelivery does not log the transition again")
 }
 
 var reader *sdkmetric.ManualReader

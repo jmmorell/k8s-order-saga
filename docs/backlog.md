@@ -9,7 +9,6 @@ Minor findings the task and final reviews raised and deliberately left open, gro
 - An empty `Subjects` list consumes the whole stream; it should be a validation error.
 - DLQ publishes carry no `Nats-Msg-Id`, so a failed `Term` after a successful DLQ publish duplicates the DLQ entry.
 - Test tidiness in `consume_test.go`.
-- Saga logging: if a commit succeeds but the publish fails, the redelivery only logs DEBUG `re-published stored outcome`, so that transition never gets an INFO line.
 
 ## Health (`internal/platform/httpx`)
 - `/readyz` discards the failing check's error (not logged, not in the body).

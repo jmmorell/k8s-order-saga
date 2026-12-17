@@ -1,6 +1,12 @@
 package events
 
-import "github.com/google/uuid"
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+)
 
 // Reasons carried by rejection, failure and cancellation events.
 const (
@@ -10,16 +16,37 @@ const (
 	ReasonDeclined      = "declined"
 )
 
-// Limits of an order. The orders API enforces them on requests, and inventory
-// enforces them again on events, which any NATS publisher can send.
+// Limits of an order, enforced by ValidateItems.
 const (
-	MaxItems = 20
-	MaxQty   = 100
+	maxItems = 20
+	maxQty   = 100
 )
 
 type Item struct {
 	SKU string `json:"sku"`
 	Qty int    `json:"qty"`
+}
+
+// ValidateItems reports why items cannot make up an order, or nil. The orders
+// API calls it on requests and returns the message to the client; inventory
+// calls it again on events, which any NATS publisher can send. A SKU may
+// repeat: only the API forbids that.
+func ValidateItems(items []Item) error {
+	if len(items) < 1 || len(items) > maxItems {
+		return fmt.Errorf("items must have between 1 and %d entries", maxItems)
+	}
+	for _, it := range items {
+		if it.SKU == "" {
+			return errors.New("item sku must not be empty")
+		}
+		if strings.ContainsRune(it.SKU, 0) {
+			return errors.New("item sku must not contain NUL")
+		}
+		if it.Qty < 1 || it.Qty > maxQty {
+			return fmt.Errorf("item qty must be between 1 and %d", maxQty)
+		}
+	}
+	return nil
 }
 
 type OrderCreatedPayload struct {

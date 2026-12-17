@@ -4,7 +4,6 @@ package orders
 import (
 	"context"
 	"embed"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"time"
@@ -15,7 +14,7 @@ import (
 
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/httpx"
-	"github.com/jmmorell/k8s-order-saga/internal/platform/pgutil"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/service"
 )
 
 //go:embed migrations/*.sql
@@ -72,25 +71,15 @@ func NewService(pool *pgxpool.Pool, js jetstream.JetStream, log *slog.Logger) *S
 
 // Run starts the service and blocks until ctx ends.
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
-	pool, err := pgutil.Connect(ctx, cfg.DatabaseURL)
+	rt, err := service.Start(ctx, service.Config{
+		Name: "orders", NATSURL: cfg.NATSURL, DatabaseURL: cfg.DatabaseURL, Migrations: Migrations(),
+	}, log)
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
-	if err := pgutil.Migrate(ctx, pool, Migrations()); err != nil {
-		return err
-	}
+	defer rt.Close()
 
-	nc, js, err := events.Connect(ctx, cfg.NATSURL, "orders")
-	if err != nil {
-		return err
-	}
-	defer nc.Close()
-	if err := events.EnsureStreams(ctx, js); err != nil {
-		return err
-	}
-
-	svc := NewService(pool, js, log)
+	svc := NewService(rt.Pool, rt.JS, log)
 	unregister, err := svc.RegisterMetrics()
 	if err != nil {
 		return err
@@ -100,22 +89,10 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		{Stream: "INVENTORY", Durable: "orders", Subjects: []events.Subject{events.InventoryRejected}},
 		{Stream: "PAYMENTS", Durable: "orders", Subjects: []events.Subject{events.PaymentSucceeded, events.PaymentFailed}},
 	} {
-		stop, err := events.Consume(ctx, js, spec, svc.HandleResult, log)
-		if err != nil {
+		if err := rt.Consume(ctx, spec, svc.HandleResult); err != nil {
 			return err
 		}
-		defer stop() // runs before nc.Close and pool.Close: cancelling ctx alone does not stop the subscription
 	}
 
-	health := httpx.HealthMux(map[string]httpx.ReadyCheck{
-		"db": func(ctx context.Context) error { return pool.Ping(ctx) },
-		"nats": func(context.Context) error {
-			if !nc.IsConnected() {
-				return fmt.Errorf("nats is %s", nc.Status())
-			}
-			return nil
-		},
-	})
-	root := newRootMux(health, svc.Routes())
-	return httpx.Serve(ctx, cfg.HTTPAddr, root, log)
+	return httpx.Serve(ctx, cfg.HTTPAddr, newRootMux(rt.Health(), svc.Routes()), log)
 }

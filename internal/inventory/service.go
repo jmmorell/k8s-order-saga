@@ -14,6 +14,7 @@ import (
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/httpx"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/pgutil"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/service"
 )
 
 // Config holds the settings of the inventory service.
@@ -154,43 +155,24 @@ func (s *Service) Restock(ctx context.Context) error {
 
 // Run starts the service and blocks until ctx ends.
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
-	pool, err := pgutil.Connect(ctx, cfg.DatabaseURL)
+	rt, err := service.Start(ctx, service.Config{
+		Name: "inventory", NATSURL: cfg.NATSURL, DatabaseURL: cfg.DatabaseURL, Migrations: Migrations(),
+	}, log)
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
-	if err := pgutil.Migrate(ctx, pool, Migrations()); err != nil {
-		return err
-	}
+	defer rt.Close()
 
-	nc, js, err := events.Connect(ctx, cfg.NATSURL, "inventory")
-	if err != nil {
+	svc := NewService(rt.Pool, rt.JS, log)
+	if err := rt.Consume(ctx,
+		events.ConsumerSpec{Stream: "ORDERS", Durable: "inventory", Subjects: []events.Subject{events.OrderCreated}},
+		svc.HandleOrderCreated); err != nil {
 		return err
 	}
-	defer nc.Close()
-	if err := events.EnsureStreams(ctx, js); err != nil {
+	if err := rt.Consume(ctx,
+		events.ConsumerSpec{Stream: "PAYMENTS", Durable: "inventory", Subjects: []events.Subject{events.PaymentFailed}},
+		svc.HandlePaymentFailed); err != nil {
 		return err
-	}
-
-	svc := NewService(pool, js, log)
-	var stops []func()
-	defer func() {
-		for _, stop := range stops {
-			stop()
-		}
-	}()
-	for _, c := range []struct {
-		spec events.ConsumerSpec
-		h    events.Handler
-	}{
-		{events.ConsumerSpec{Stream: "ORDERS", Durable: "inventory", Subjects: []events.Subject{events.OrderCreated}}, svc.HandleOrderCreated},
-		{events.ConsumerSpec{Stream: "PAYMENTS", Durable: "inventory", Subjects: []events.Subject{events.PaymentFailed}}, svc.HandlePaymentFailed},
-	} {
-		stop, err := events.Consume(ctx, js, c.spec, c.h, log)
-		if err != nil {
-			return err
-		}
-		stops = append(stops, stop)
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -200,18 +182,9 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		defer close(done)
 		svc.restockLoop(ctx, cfg.RestockInterval)
 	}()
-	defer func() { cancel(); <-done }()
+	defer func() { cancel(); <-done }() // runs before rt.Close: the loop uses the pool
 
-	mux := httpx.HealthMux(map[string]httpx.ReadyCheck{
-		"db": func(ctx context.Context) error { return pool.Ping(ctx) },
-		"nats": func(context.Context) error {
-			if !nc.IsConnected() {
-				return fmt.Errorf("nats is %s", nc.Status())
-			}
-			return nil
-		},
-	})
-	return httpx.Serve(ctx, cfg.HTTPAddr, mux, log)
+	return httpx.Serve(ctx, cfg.HTTPAddr, rt.Health(), log)
 }
 
 func (s *Service) restockLoop(ctx context.Context, every time.Duration) {

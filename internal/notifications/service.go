@@ -11,6 +11,7 @@ import (
 
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/httpx"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/service"
 )
 
 // Config holds the settings of the notifications service.
@@ -67,32 +68,18 @@ func (s *Service) Handle(ctx context.Context, e events.Envelope) error {
 
 // Run starts the service and blocks until ctx ends.
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
-	nc, js, err := events.Connect(ctx, cfg.NATSURL, "notifications")
+	rt, err := service.Start(ctx, service.Config{Name: "notifications", NATSURL: cfg.NATSURL}, log)
 	if err != nil {
 		return err
 	}
-	defer nc.Close()
-	if err := events.EnsureStreams(ctx, js); err != nil {
-		return err
-	}
+	defer rt.Close()
 
 	svc := NewService(NewSMTPSender(cfg.SMTPAddr, cfg.From), log)
-	stop, err := events.Consume(ctx, js,
+	if err := rt.Consume(ctx,
 		events.ConsumerSpec{Stream: "ORDERS", Durable: "notifications",
 			Subjects: []events.Subject{events.OrderConfirmed, events.OrderCancelled}},
-		svc.Handle, log)
-	if err != nil {
+		svc.Handle); err != nil {
 		return err
 	}
-	defer stop() // runs before nc.Close: cancelling ctx alone does not stop the subscription
-
-	mux := httpx.HealthMux(map[string]httpx.ReadyCheck{
-		"nats": func(context.Context) error {
-			if !nc.IsConnected() {
-				return fmt.Errorf("nats is %s", nc.Status())
-			}
-			return nil
-		},
-	})
-	return httpx.Serve(ctx, cfg.HTTPAddr, mux, log)
+	return httpx.Serve(ctx, cfg.HTTPAddr, rt.Health(), log)
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/httpx"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/pgutil"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/service"
 )
 
 const (
@@ -154,41 +155,19 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
-	pool, err := pgutil.Connect(ctx, cfg.DatabaseURL)
+	rt, err := service.Start(ctx, service.Config{
+		Name: "payments", NATSURL: cfg.NATSURL, DatabaseURL: cfg.DatabaseURL, Migrations: Migrations(),
+	}, log)
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
-	if err := pgutil.Migrate(ctx, pool, Migrations()); err != nil {
-		return err
-	}
+	defer rt.Close()
 
-	nc, js, err := events.Connect(ctx, cfg.NATSURL, "payments")
-	if err != nil {
-		return err
-	}
-	defer nc.Close()
-	if err := events.EnsureStreams(ctx, js); err != nil {
-		return err
-	}
-
-	svc := NewService(pool, js, cfg, log)
-	stop, err := events.Consume(ctx, js,
+	svc := NewService(rt.Pool, rt.JS, cfg, log)
+	if err := rt.Consume(ctx,
 		events.ConsumerSpec{Stream: "INVENTORY", Durable: "payments", Subjects: []events.Subject{events.InventoryReserved}},
-		svc.HandleInventoryReserved, log)
-	if err != nil {
+		svc.HandleInventoryReserved); err != nil {
 		return err
 	}
-	defer stop() // runs before nc.Close and pool.Close: cancelling ctx alone does not stop the subscription
-
-	mux := httpx.HealthMux(map[string]httpx.ReadyCheck{
-		"db": func(ctx context.Context) error { return pool.Ping(ctx) },
-		"nats": func(context.Context) error {
-			if !nc.IsConnected() {
-				return fmt.Errorf("nats is %s", nc.Status())
-			}
-			return nil
-		},
-	})
-	return httpx.Serve(ctx, cfg.HTTPAddr, mux, log)
+	return httpx.Serve(ctx, cfg.HTTPAddr, rt.Health(), log)
 }

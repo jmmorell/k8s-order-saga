@@ -211,15 +211,17 @@ git status --short
 T_START=$(date -u +%H:%M:%S)
 ```
 
-You should see no output from `git status` (the drill-1 evidence is committed). Make the code change, one line in `internal/orders/service.go`: the `db` readiness check now queries the audit table. This snippet does it exactly:
+You should see no output from `git status` (the drill-1 evidence is committed). Make the code change, one statement in `internal/orders/service.go` that replaces the `db` readiness check with one that queries the audit table. This snippet does it exactly:
 
 ```bash
 python3 - <<'PY'
 import pathlib
 p = pathlib.Path("internal/orders/service.go")
 s = p.read_text()
-old = '"db": func(ctx context.Context) error { return pool.Ping(ctx) },'
-new = '"db": func(ctx context.Context) error {\n\t\t\treturn pool.QueryRow(ctx, "SELECT 1 FROM order_audit LIMIT 1").Scan(new(int))\n\t\t},'
+old = '\treturn httpx.Serve(ctx, cfg.HTTPAddr, newRootMux('
+new = ('\trt.Ready["db"] = func(ctx context.Context) error {\n'
+       '\t\treturn rt.Pool.QueryRow(ctx, "SELECT 1 FROM order_audit LIMIT 1").Scan(new(int))\n'
+       '\t}\n' + old)
 assert s.count(old) == 1
 p.write_text(s.replace(old, new))
 PY

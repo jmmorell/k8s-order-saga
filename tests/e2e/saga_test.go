@@ -46,13 +46,15 @@ const (
 	pollEvery    = 100 * time.Millisecond
 )
 
-func freeAddr(t *testing.T) string {
+// listener opens a port and keeps it open for the service to serve on. Closing it
+// and handing the service only its address would let another process take the
+// port in between ("bind: address already in use").
+func listener(t *testing.T) net.Listener {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	addr := l.Addr().String()
-	require.NoError(t, l.Close())
-	return addr
+	t.Cleanup(func() { _ = ln.Close() }) // for a service that failed before serving
+	return ln
 }
 
 // startStack runs the four services in goroutines and waits until all are ready.
@@ -65,25 +67,25 @@ func startStack(t *testing.T, failureRate float64) (ordersURL, mailpitAPI string
 	natsURL := testinfra.NATS(t)
 	smtpAddr, mailpitAPI := testinfra.Mailpit(t)
 
-	ordersAddr, inventoryAddr, paymentsAddr, notificationsAddr :=
-		freeAddr(t), freeAddr(t), freeAddr(t), freeAddr(t)
+	ordersLn, inventoryLn, paymentsLn, notificationsLn :=
+		listener(t), listener(t), listener(t), listener(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	runs := map[string]func() error{
 		"orders": func() error {
-			return orders.Run(ctx, orders.Config{HTTPAddr: ordersAddr, DatabaseURL: dbs["orders"], NATSURL: natsURL}, log)
+			return orders.Run(ctx, orders.Config{HTTPListener: ordersLn, DatabaseURL: dbs["orders"], NATSURL: natsURL}, log)
 		},
 		"inventory": func() error {
-			return inventory.Run(ctx, inventory.Config{HTTPAddr: inventoryAddr, DatabaseURL: dbs["inventory"],
+			return inventory.Run(ctx, inventory.Config{HTTPListener: inventoryLn, DatabaseURL: dbs["inventory"],
 				NATSURL: natsURL, RestockInterval: time.Hour}, log)
 		},
 		"payments": func() error {
-			return payments.Run(ctx, payments.Config{HTTPAddr: paymentsAddr, DatabaseURL: dbs["payments"],
+			return payments.Run(ctx, payments.Config{HTTPListener: paymentsLn, DatabaseURL: dbs["payments"],
 				NATSURL: natsURL, FailureRate: failureRate, Latency: 0}, log)
 		},
 		"notifications": func() error {
-			return notifications.Run(ctx, notifications.Config{HTTPAddr: notificationsAddr, NATSURL: natsURL,
+			return notifications.Run(ctx, notifications.Config{HTTPListener: notificationsLn, NATSURL: natsURL,
 				SMTPAddr: smtpAddr, From: "shop@example.local"}, log)
 		},
 	}
@@ -114,8 +116,8 @@ func startStack(t *testing.T, failureRate float64) (ordersURL, mailpitAPI string
 		}
 	})
 
-	for _, addr := range []string{ordersAddr, inventoryAddr, paymentsAddr, notificationsAddr} {
-		url := "http://" + addr + "/readyz"
+	for _, ln := range []net.Listener{ordersLn, inventoryLn, paymentsLn, notificationsLn} {
+		url := "http://" + ln.Addr().String() + "/readyz"
 		require.Eventually(t, func() bool {
 			select {
 			case err := <-errs:
@@ -135,7 +137,7 @@ func startStack(t *testing.T, failureRate float64) (ordersURL, mailpitAPI string
 	pool, err := pgutil.Connect(context.Background(), dbs["inventory"])
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
-	return "http://" + ordersAddr, mailpitAPI, pool
+	return "http://" + ordersLn.Addr().String(), mailpitAPI, pool
 }
 
 type orderView struct {

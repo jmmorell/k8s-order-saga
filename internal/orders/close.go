@@ -16,7 +16,7 @@ import (
 // result is the part of an order that closing it reads and writes.
 type result struct {
 	status Status
-	reason string
+	reason events.Reason
 	email  string
 	amount *int64 // set once the order is CONFIRMED
 }
@@ -57,7 +57,7 @@ func (s *Service) HandleResult(ctx context.Context, e events.Envelope) error {
 func lockResult(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (result, error) {
 	var (
 		r      result
-		reason *string
+		reason *events.Reason
 	)
 	err := tx.QueryRow(ctx,
 		`SELECT status, reason, customer_email, amount_cents FROM orders WHERE id = $1 FOR UPDATE`, orderID).

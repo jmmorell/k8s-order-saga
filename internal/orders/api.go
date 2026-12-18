@@ -162,7 +162,7 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request) {
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("order.id", id.String()))
 	var (
 		o      Order
-		reason *string
+		reason *events.Reason
 	)
 	err = s.pool.QueryRow(r.Context(),
 		`SELECT id, status, reason, customer_email, items, amount_cents, created_at, updated_at

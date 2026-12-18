@@ -184,7 +184,7 @@ func TestReserved_RedeliveryPublishesStoredReason(t *testing.T) {
 	_, msg := e.published(t, events.PaymentFailed)
 	var p events.PaymentFailedPayload
 	require.NoError(t, msg.Decode(&p))
-	require.Equal(t, "card_expired", p.Reason)
+	require.Equal(t, events.Reason("card_expired"), p.Reason)
 }
 
 func TestReserved_LatencyHonoursContext(t *testing.T) {
@@ -257,7 +257,7 @@ func TestLogs_TransitionsAtInfoRedeliveryAtDebug(t *testing.T) {
 	require.Len(t, failed, 1)
 	require.Equal(t, "INFO", failed[0]["level"])
 	require.Equal(t, fid.String(), failed[0]["order_id"])
-	require.Equal(t, events.ReasonDeclined, failed[0]["reason"])
+	require.Equal(t, string(events.ReasonDeclined), failed[0]["reason"])
 
 	require.NoError(t, bad.HandleInventoryReserved(ctx, fin))
 	all = logLines(t, &failBuf)

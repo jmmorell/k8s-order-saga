@@ -28,19 +28,21 @@ func Migrations() fs.FS {
 	return sub
 }
 
-// Reservation statuses.
+// status is the state of a reservation, as stored in reservations.status.
+type status string
+
 const (
-	statusReserved = "RESERVED"
-	statusRejected = "REJECTED"
-	statusReleased = "RELEASED"
+	statusReserved status = "RESERVED"
+	statusRejected status = "REJECTED"
+	statusReleased status = "RELEASED"
 )
 
 // reservation is the stored outcome for one order.
 type reservation struct {
 	OrderID     uuid.UUID
 	Items       []events.Item
-	Status      string
-	Reason      string
+	Status      status
+	Reason      events.Reason
 	SKU         string
 	AmountCents int64
 }
@@ -48,7 +50,8 @@ type reservation struct {
 // getReservation loads and locks the reservation of an order; found is false when there is none.
 func getReservation(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (r reservation, found bool, err error) {
 	var items []byte
-	var reason, sku *string
+	var reason *events.Reason
+	var sku *string
 	var amount *int64
 	err = tx.QueryRow(ctx,
 		`SELECT items, status, reason, sku, amount_cents FROM reservations WHERE order_id = $1 FOR UPDATE`,
@@ -70,7 +73,7 @@ func getReservation(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (r reserv
 	return r, true, nil
 }
 
-func deref(s *string) string {
+func deref[T ~string](s *T) T {
 	if s == nil {
 		return ""
 	}
@@ -82,7 +85,8 @@ func insertReservation(ctx context.Context, tx pgx.Tx, r reservation) error {
 	if err != nil {
 		return fmt.Errorf("encode items: %w", err)
 	}
-	var reason, sku *string
+	var reason *events.Reason
+	var sku *string
 	var amount *int64
 	if r.Reason != "" {
 		reason = &r.Reason
@@ -101,8 +105,8 @@ func insertReservation(ctx context.Context, tx pgx.Tx, r reservation) error {
 	return nil
 }
 
-func setStatus(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, status string) error {
-	if _, err := tx.Exec(ctx, `UPDATE reservations SET status = $2 WHERE order_id = $1`, orderID, status); err != nil {
+func setStatus(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, s status) error {
+	if _, err := tx.Exec(ctx, `UPDATE reservations SET status = $2 WHERE order_id = $1`, orderID, s); err != nil {
 		return fmt.Errorf("update reservation status: %w", err)
 	}
 	return nil
@@ -165,7 +169,7 @@ func reserve(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, items []events.I
 	if err != nil {
 		return reservation{}, err
 	}
-	rejected := func(reason, sku string) reservation {
+	rejected := func(reason events.Reason, sku string) reservation {
 		return reservation{OrderID: orderID, Items: items, Status: statusRejected, Reason: reason, SKU: sku}
 	}
 	for _, sku := range skus {

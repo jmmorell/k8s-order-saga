@@ -7,6 +7,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+
+	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 )
 
 const (
@@ -45,12 +47,12 @@ func mustHistogram() metric.Float64Histogram {
 }
 
 // recordCompleted counts an order that this call moved out of PENDING.
-func recordCompleted(ctx context.Context, status Status, reason string, took time.Duration) {
+func recordCompleted(ctx context.Context, status Status, reason events.Reason, took time.Duration) {
 	s := "confirmed"
 	if status == StatusCancelled {
 		s = "cancelled"
 	}
-	completedCounter.Add(ctx, 1, metric.WithAttributes(attribute.String("status", s), attribute.String("reason", reason)))
+	completedCounter.Add(ctx, 1, metric.WithAttributes(attribute.String("status", s), attribute.String("reason", string(reason))))
 	durationHist.Record(ctx, took.Seconds(), metric.WithAttributes(attribute.String("status", s)))
 }
 

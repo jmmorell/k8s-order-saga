@@ -42,7 +42,7 @@ const (
 type Order struct {
 	ID            uuid.UUID     `json:"id"`
 	Status        Status        `json:"status"`
-	Reason        string        `json:"reason,omitempty"`
+	Reason        events.Reason `json:"reason,omitempty"`
 	CustomerEmail string        `json:"customer_email"`
 	Items         []events.Item `json:"items"`
 	AmountCents   *int64        `json:"amount_cents,omitempty"`
@@ -86,8 +86,8 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	}
 	defer func() { _ = unregister() }()
 	for _, spec := range []events.ConsumerSpec{
-		{Stream: "INVENTORY", Durable: "orders", Subjects: []events.Subject{events.InventoryRejected}},
-		{Stream: "PAYMENTS", Durable: "orders", Subjects: []events.Subject{events.PaymentSucceeded, events.PaymentFailed}},
+		{Stream: events.StreamInventory, Durable: "orders", Subjects: []events.Subject{events.InventoryRejected}},
+		{Stream: events.StreamPayments, Durable: "orders", Subjects: []events.Subject{events.PaymentSucceeded, events.PaymentFailed}},
 	} {
 		if err := rt.Consume(ctx, spec, svc.HandleResult); err != nil {
 			return err

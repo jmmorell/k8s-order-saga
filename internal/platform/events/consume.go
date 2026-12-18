@@ -31,7 +31,7 @@ type Handler func(ctx context.Context, e Envelope) error
 
 // ConsumerSpec describes a durable consumer on one stream.
 type ConsumerSpec struct {
-	Stream     string
+	Stream     Stream
 	Durable    string
 	Subjects   []Subject
 	MaxDeliver int             // default 5
@@ -66,7 +66,7 @@ func Consume(ctx context.Context, js jetstream.JetStream, spec ConsumerSpec, h H
 	if len(filters) == 1 {
 		cfg.FilterSubject, cfg.FilterSubjects = filters[0], nil
 	}
-	cons, err := js.CreateOrUpdateConsumer(ctx, spec.Stream, cfg)
+	cons, err := js.CreateOrUpdateConsumer(ctx, string(spec.Stream), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("create consumer %s on %s: %w", spec.Durable, spec.Stream, err)
 	}

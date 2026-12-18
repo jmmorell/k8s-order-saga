@@ -21,9 +21,12 @@ import (
 	"github.com/jmmorell/k8s-order-saga/internal/platform/service"
 )
 
+// status is the outcome of a charge, as stored in payments.status.
+type status string
+
 const (
-	statusSucceeded = "SUCCEEDED"
-	statusFailed    = "FAILED"
+	statusSucceeded status = "SUCCEEDED"
+	statusFailed    status = "FAILED"
 )
 
 //go:embed migrations/*.sql
@@ -74,8 +77,8 @@ func NewService(pool *pgxpool.Pool, js jetstream.JetStream, cfg Config, log *slo
 type payment struct {
 	ID          uuid.UUID
 	AmountCents int64
-	Status      string
-	Reason      string // why the charge failed; empty when it succeeded
+	Status      status
+	Reason      events.Reason // why the charge failed; empty when it succeeded
 }
 
 // HandleInventoryReserved charges the order once and publishes the stored
@@ -97,7 +100,7 @@ func (s *Service) HandleInventoryReserved(ctx context.Context, e events.Envelope
 		}
 	}
 
-	status, reason := statusSucceeded, ""
+	status, reason := statusSucceeded, events.Reason("")
 	if rand.Float64() < s.cfg.FailureRate {
 		status, reason = statusFailed, events.ReasonDeclined
 	}
@@ -165,7 +168,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 
 	svc := NewService(rt.Pool, rt.JS, cfg, log)
 	if err := rt.Consume(ctx,
-		events.ConsumerSpec{Stream: "INVENTORY", Durable: "payments", Subjects: []events.Subject{events.InventoryReserved}},
+		events.ConsumerSpec{Stream: events.StreamInventory, Durable: "payments", Subjects: []events.Subject{events.InventoryReserved}},
 		svc.HandleInventoryReserved); err != nil {
 		return err
 	}

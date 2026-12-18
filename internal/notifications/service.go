@@ -76,7 +76,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 
 	svc := NewService(NewSMTPSender(cfg.SMTPAddr, cfg.From), log)
 	if err := rt.Consume(ctx,
-		events.ConsumerSpec{Stream: "ORDERS", Durable: "notifications",
+		events.ConsumerSpec{Stream: events.StreamOrders, Durable: "notifications",
 			Subjects: []events.Subject{events.OrderConfirmed, events.OrderCancelled}},
 		svc.Handle); err != nil {
 		return err

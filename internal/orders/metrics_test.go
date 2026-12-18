@@ -52,16 +52,16 @@ func TestHandleResult_RedeliveryCountsOnce(t *testing.T) {
 
 func TestHandleResult_CancelReasons(t *testing.T) {
 	e := setup(t)
-	cases := map[string]events.Envelope{
+	cases := map[events.Reason]events.Envelope{
 		events.ReasonOutOfStock:    mustEnv(t, events.InventoryRejected, uuid.Nil, events.InventoryRejectedPayload{Reason: events.ReasonOutOfStock}),
 		events.ReasonUnknownSKU:    mustEnv(t, events.InventoryRejected, uuid.Nil, events.InventoryRejectedPayload{Reason: events.ReasonUnknownSKU}),
 		events.ReasonPaymentFailed: mustEnv(t, events.PaymentFailed, uuid.Nil, events.PaymentFailedPayload{Reason: events.ReasonDeclined}),
 	}
 	for reason, env := range cases {
-		before := completed(t, "cancelled", reason)
+		before := completed(t, "cancelled", string(reason))
 		env.OrderID = e.pending(t)
 		require.NoError(t, e.svc.HandleResult(context.Background(), env), reason)
-		require.EqualValues(t, before+1, completed(t, "cancelled", reason), reason)
+		require.EqualValues(t, before+1, completed(t, "cancelled", string(reason)), reason)
 	}
 }
 

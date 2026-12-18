@@ -165,12 +165,12 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 
 	svc := NewService(rt.Pool, rt.JS, log)
 	if err := rt.Consume(ctx,
-		events.ConsumerSpec{Stream: "ORDERS", Durable: "inventory", Subjects: []events.Subject{events.OrderCreated}},
+		events.ConsumerSpec{Stream: events.StreamOrders, Durable: "inventory", Subjects: []events.Subject{events.OrderCreated}},
 		svc.HandleOrderCreated); err != nil {
 		return err
 	}
 	if err := rt.Consume(ctx,
-		events.ConsumerSpec{Stream: "PAYMENTS", Durable: "inventory", Subjects: []events.Subject{events.PaymentFailed}},
+		events.ConsumerSpec{Stream: events.StreamPayments, Durable: "inventory", Subjects: []events.Subject{events.PaymentFailed}},
 		svc.HandlePaymentFailed); err != nil {
 		return err
 	}

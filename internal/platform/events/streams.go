@@ -22,11 +22,21 @@ const (
 	dlqMaxBytes = 100 << 20
 )
 
+// Stream is the name of a JetStream stream.
+type Stream string
+
+const (
+	StreamOrders    Stream = "ORDERS"    // orders.*
+	StreamInventory Stream = "INVENTORY" // inventory.*
+	StreamPayments  Stream = "PAYMENTS"  // payments.*
+	StreamDLQ       Stream = "DLQ"       // dlq.>
+)
+
 var streams = []jetstream.StreamConfig{
-	{Name: "ORDERS", Subjects: []string{"orders.*"}, MaxBytes: sagaStreamMaxBytes},
-	{Name: "INVENTORY", Subjects: []string{"inventory.*"}, MaxBytes: sagaStreamMaxBytes},
-	{Name: "PAYMENTS", Subjects: []string{"payments.*"}, MaxBytes: sagaStreamMaxBytes},
-	{Name: "DLQ", Subjects: []string{"dlq.>"}, MaxBytes: dlqMaxBytes},
+	{Name: string(StreamOrders), Subjects: []string{"orders.*"}, MaxBytes: sagaStreamMaxBytes},
+	{Name: string(StreamInventory), Subjects: []string{"inventory.*"}, MaxBytes: sagaStreamMaxBytes},
+	{Name: string(StreamPayments), Subjects: []string{"payments.*"}, MaxBytes: sagaStreamMaxBytes},
+	{Name: string(StreamDLQ), Subjects: []string{"dlq.>"}, MaxBytes: dlqMaxBytes},
 }
 
 // EnsureStreams creates or updates the four streams. It is idempotent, so

@@ -99,7 +99,7 @@ func TestResult_PaymentFailedCancels(t *testing.T) {
 	require.Equal(t, "payment_failed", reason)
 	var p events.OrderCancelledPayload
 	require.NoError(t, e.last(t, events.OrderCancelled).Decode(&p))
-	require.Equal(t, "payment_failed", p.Reason)
+	require.Equal(t, events.ReasonPaymentFailed, p.Reason)
 }
 
 func TestResult_DuplicateDeliveryPublishesOnce(t *testing.T) {

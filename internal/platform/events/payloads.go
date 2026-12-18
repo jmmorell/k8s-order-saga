@@ -8,12 +8,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// Reasons carried by rejection, failure and cancellation events.
+// Reason says why an order was rejected, failed or cancelled.
+type Reason string
+
 const (
-	ReasonOutOfStock    = "out_of_stock"
-	ReasonUnknownSKU    = "unknown_sku"
-	ReasonPaymentFailed = "payment_failed"
-	ReasonDeclined      = "declined"
+	ReasonOutOfStock    Reason = "out_of_stock"   // inventory.rejected, orders.cancelled
+	ReasonUnknownSKU    Reason = "unknown_sku"    // inventory.rejected, orders.cancelled
+	ReasonPaymentFailed Reason = "payment_failed" // orders.cancelled
+	ReasonDeclined      Reason = "declined"       // payments.failed
 )
 
 // Limits of an order, enforced by ValidateItems.
@@ -60,7 +62,7 @@ type InventoryReservedPayload struct {
 }
 
 type InventoryRejectedPayload struct {
-	Reason string `json:"reason"`
+	Reason Reason `json:"reason"`
 	SKU    string `json:"sku"`
 }
 
@@ -72,7 +74,7 @@ type PaymentSucceededPayload struct {
 }
 
 type PaymentFailedPayload struct {
-	Reason string `json:"reason"`
+	Reason Reason `json:"reason"`
 }
 
 type OrderConfirmedPayload struct {
@@ -82,5 +84,5 @@ type OrderConfirmedPayload struct {
 
 type OrderCancelledPayload struct {
 	CustomerEmail string `json:"customer_email"`
-	Reason        string `json:"reason"`
+	Reason        Reason `json:"reason"`
 }

@@ -73,9 +73,9 @@ func (e env) stock(t *testing.T, sku string) int {
 	return n
 }
 
-func (e env) reservation(t *testing.T, orderID uuid.UUID) (status, reason string) {
+func (e env) reservation(t *testing.T, orderID uuid.UUID) (status string, reason events.Reason) {
 	t.Helper()
-	var r *string
+	var r *events.Reason
 	require.NoError(t, e.pool.QueryRow(context.Background(),
 		`SELECT status, reason FROM reservations WHERE order_id=$1`, orderID).Scan(&status, &r))
 	if r != nil {

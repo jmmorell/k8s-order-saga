@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 )
@@ -34,12 +35,22 @@ func newServer(addr string, h http.Handler) *http.Server {
 // Serve runs an HTTP server on addr until ctx ends, then shuts it down gracefully
 // (up to 10 s). It returns nil on a clean stop.
 func Serve(ctx context.Context, addr string, h http.Handler, log *slog.Logger) error {
-	srv := newServer(addr, h)
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	return ServeOn(ctx, ln, h, log)
+}
+
+// ServeOn is Serve on a listener that is already open, such as one a test
+// opened on port 0. It closes ln before it returns.
+func ServeOn(ctx context.Context, ln net.Listener, h http.Handler, log *slog.Logger) error {
+	srv := newServer(ln.Addr().String(), h)
 
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("http server listening", "addr", addr)
-		errc <- srv.ListenAndServe()
+		log.Info("http server listening", "addr", ln.Addr().String())
+		errc <- srv.Serve(ln)
 	}()
 
 	select {

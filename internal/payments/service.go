@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,11 +41,14 @@ func Migrations() fs.FS {
 
 // Config holds the settings of the payments service.
 type Config struct {
-	HTTPAddr    string
-	DatabaseURL string
-	NATSURL     string
-	FailureRate float64       // probability in [0,1] that a charge is declined
-	Latency     time.Duration // simulated time a charge takes
+	HTTPAddr string
+	// HTTPListener, when set, is served instead of HTTPAddr: tests pass one
+	// opened on port 0, so no other process can take the port first.
+	HTTPListener net.Listener
+	DatabaseURL  string
+	NATSURL      string
+	FailureRate  float64       // probability in [0,1] that a charge is declined
+	Latency      time.Duration // simulated time a charge takes
 }
 
 // Validate reports whether the simulation settings are usable.
@@ -169,5 +173,9 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		svc.HandleInventoryReserved); err != nil {
 		return err
 	}
-	return httpx.Serve(ctx, cfg.HTTPAddr, rt.Health(), log)
+	h := rt.Health()
+	if cfg.HTTPListener != nil {
+		return httpx.ServeOn(ctx, cfg.HTTPListener, h, log)
+	}
+	return httpx.Serve(ctx, cfg.HTTPAddr, h, log)
 }

@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/jmmorell/k8s-order-saga/notifications
-  tag: "10e0417"
+  tag: "efce426"
 
 env:
   NATS_URL: nats://nats.platform.svc.cluster.local:4222

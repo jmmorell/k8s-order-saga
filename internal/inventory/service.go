@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -19,7 +20,10 @@ import (
 
 // Config holds the settings of the inventory service.
 type Config struct {
-	HTTPAddr        string
+	HTTPAddr string
+	// HTTPListener, when set, is served instead of HTTPAddr: tests pass one
+	// opened on port 0, so no other process can take the port first.
+	HTTPListener    net.Listener
 	DatabaseURL     string
 	NATSURL         string
 	RestockInterval time.Duration
@@ -184,7 +188,11 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	}()
 	defer func() { cancel(); <-done }() // runs before rt.Close: the loop uses the pool
 
-	return httpx.Serve(ctx, cfg.HTTPAddr, rt.Health(), log)
+	h := rt.Health()
+	if cfg.HTTPListener != nil {
+		return httpx.ServeOn(ctx, cfg.HTTPListener, h, log)
+	}
+	return httpx.Serve(ctx, cfg.HTTPAddr, h, log)
 }
 
 func (s *Service) restockLoop(ctx context.Context, every time.Duration) {

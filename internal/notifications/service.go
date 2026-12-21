@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/httpx"
@@ -17,9 +18,12 @@ import (
 // Config holds the settings of the notifications service.
 type Config struct {
 	HTTPAddr string
-	NATSURL  string
-	SMTPAddr string
-	From     string
+	// HTTPListener, when set, is served instead of HTTPAddr: tests pass one
+	// opened on port 0, so no other process can take the port first.
+	HTTPListener net.Listener
+	NATSURL      string
+	SMTPAddr     string
+	From         string
 }
 
 // Service turns order outcome events into emails.
@@ -81,5 +85,9 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		svc.Handle); err != nil {
 		return err
 	}
-	return httpx.Serve(ctx, cfg.HTTPAddr, rt.Health(), log)
+	h := rt.Health()
+	if cfg.HTTPListener != nil {
+		return httpx.ServeOn(ctx, cfg.HTTPListener, h, log)
+	}
+	return httpx.Serve(ctx, cfg.HTTPAddr, h, log)
 }

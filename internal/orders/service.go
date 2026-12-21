@@ -6,6 +6,7 @@ import (
 	"embed"
 	"io/fs"
 	"log/slog"
+	"net"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,9 +53,12 @@ type Order struct {
 
 // Config holds the settings of the orders service.
 type Config struct {
-	HTTPAddr    string
-	DatabaseURL string
-	NATSURL     string
+	HTTPAddr string
+	// HTTPListener, when set, is served instead of HTTPAddr: tests pass one
+	// opened on port 0, so no other process can take the port first.
+	HTTPListener net.Listener
+	DatabaseURL  string
+	NATSURL      string
 }
 
 // Service holds the orders handlers.
@@ -94,5 +98,9 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 		}
 	}
 
-	return httpx.Serve(ctx, cfg.HTTPAddr, newRootMux(rt.Health(), svc.Routes()), log)
+	h := newRootMux(rt.Health(), svc.Routes())
+	if cfg.HTTPListener != nil {
+		return httpx.ServeOn(ctx, cfg.HTTPListener, h, log)
+	}
+	return httpx.Serve(ctx, cfg.HTTPAddr, h, log)
 }

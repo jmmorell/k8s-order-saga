@@ -141,7 +141,7 @@ You should see `deployment "otel-collector" successfully rolled out`. Within abo
 
 **What it is.** One order touches four services and three databases. Its trace shows every step with its timing, in one picture.
 
-**Defined in** `internal/platform/events/publish.go` and `consume.go` (the `publish ...` and `process ...` spans and the `traceparent` header), `internal/platform/events/tracing.go` (the header carrier and the `order.id` attribute), `internal/orders/api.go` (the HTTP server span from the `otelhttp` library, plus the `order.id` attribute on it), `internal/platform/pgutil/pgutil.go` (the `otelpgx` tracer that makes one span per SQL statement) and `internal/loadgen/service.go` (loadgen's HTTP client, which sends a `traceparent` header). The SDK itself is started by `telemetry.Setup` in each `cmd/<service>/main.go`.
+**Defined in** `internal/platform/events/publish.go` and `consume.go` (the `publish ...` and `process ...` spans and the `traceparent` header), `internal/platform/events/tracing.go` (the header carrier and the `order.id` attribute), `internal/orders/api.go` (the HTTP server span from the `otelhttp` library), `internal/orders/place.go` (the `order.id` attribute on that span), `internal/platform/pgutil/pgutil.go` (the `otelpgx` tracer that makes one span per SQL statement) and `internal/loadgen/service.go` (loadgen's HTTP client, which sends a `traceparent` header). The SDK itself is started by `telemetry.Setup` in each `cmd/<service>/main.go`.
 
 Place one order and keep its id:
 
@@ -296,10 +296,10 @@ The same `trace_id` is in the stdout JSON too, so `kubectl --context kind-order-
 Follow one counter. In Go:
 
 ```bash
-grep -n 'saga\.orders\.created\|createdCounter' internal/orders/metrics.go internal/orders/api.go
+grep -n 'saga\.orders\.created\|createdCounter' internal/orders/metrics.go internal/orders/place.go
 ```
 
-You should see the counter declared as `saga.orders.created` in `metrics.go` and `createdCounter.Add(r.Context(), 1)` in `api.go`, right after the event is published and just before the `202 Accepted`.
+You should see the counter declared as `saga.orders.created` in `metrics.go` and `createdCounter.Add(ctx, 1)` in `Service.Place` in `place.go`, right after the event is published; the handler in `api.go` then answers `202 Accepted`.
 
 The Collector translates the name for Prometheus: dots become underscores, counters get `_total`, units become suffixes. The table of all saga metrics:
 
@@ -526,7 +526,7 @@ You should see `503`, with either `{"error":"temporarily unavailable"}` (orders 
 promq 'max(saga_orders_stuck_pending)'
 ```
 
-You should see `{}` and `0`. **Why the alert does not fire.** The POST failed loudly instead of leaving a PENDING order behind. Look at `create` in `internal/orders/api.go`: when the publish fails, orders deletes the row it just inserted (`DELETE FROM orders WHERE id = $1`) and answers 503, so the client knows to retry and there is nothing stuck. Once readiness fails, the request does not even reach orders. A stopped broker is the failure this design handles well; the gap in ADR 0003 is a *crash* between the commit and the publish, which a NATS outage does not produce. (One caveat: orders that were already published but not yet finished when NATS stopped wait in JetStream and stay PENDING until it is back. An outage longer than 2 minutes can therefore light the gauge for those few orders; they complete by themselves when NATS returns.)
+You should see `{}` and `0`. **Why the alert does not fire.** The POST failed loudly instead of leaving a PENDING order behind. Look at `Service.Place` in `internal/orders/place.go`, which the `create` handler calls: when the publish fails, orders deletes the row it just inserted (`DELETE FROM orders WHERE id = $1`) and answers 503, so the client knows to retry and there is nothing stuck. Once readiness fails, the request does not even reach orders. A stopped broker is the failure this design handles well; the gap in ADR 0003 is a *crash* between the commit and the publish, which a NATS outage does not produce. (One caveat: orders that were already published but not yet finished when NATS stopped wait in JetStream and stay PENDING until it is back. An outage longer than 2 minutes can therefore light the gauge for those few orders; they complete by themselves when NATS returns.)
 
 **Restore.**
 

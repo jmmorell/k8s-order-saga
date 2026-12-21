@@ -107,45 +107,17 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if err := Validate(req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
 
-	id := uuid.New()
-	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("order.id", id.String()))
-	items, err := json.Marshal(req.Items)
-	if err != nil {
-		s.fail(r.Context(), w, "marshal items", err)
-		return
+	id, err := s.Place(r.Context(), req)
+	var invalid *InvalidOrderError
+	switch {
+	case errors.As(err, &invalid):
+		writeError(w, http.StatusBadRequest, invalid.Error())
+	case err != nil:
+		writeError(w, http.StatusServiceUnavailable, "temporarily unavailable") // Place logged it
+	default:
+		writeJSON(w, http.StatusAccepted, map[string]any{"id": id, "status": StatusPending})
 	}
-	if _, err := s.pool.Exec(r.Context(),
-		`INSERT INTO orders (id, customer_email, items, status) VALUES ($1, $2, $3, $4)`,
-		id, req.CustomerEmail, items, StatusPending); err != nil {
-		s.fail(r.Context(), w, "insert order", err)
-		return
-	}
-
-	out, err := events.New(events.OrderCreated, id,
-		events.OrderCreatedPayload{CustomerEmail: req.CustomerEmail, Items: req.Items})
-	if err == nil {
-		// Detached from the client: a disconnect mid-publish must not leave us unsure
-		// whether the broker accepted the event before we delete the order.
-		pubCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), publishTimeout)
-		defer cancel()
-		err = events.Publish(pubCtx, s.js, out)
-	}
-	if err != nil {
-		// Without the event the saga never starts: do not leave a PENDING order behind.
-		if _, derr := s.pool.Exec(context.WithoutCancel(r.Context()), `DELETE FROM orders WHERE id = $1`, id); derr != nil {
-			s.log.ErrorContext(r.Context(), "delete order after failed publish", "error", derr, "order_id", id)
-		}
-		s.fail(r.Context(), w, "publish orders.created", err)
-		return
-	}
-	createdCounter.Add(r.Context(), 1)
-	s.log.InfoContext(r.Context(), "order created", "order_id", id.String(), "items", len(req.Items))
-	writeJSON(w, http.StatusAccepted, map[string]any{"id": id, "status": StatusPending})
 }
 
 func (s *Service) fail(ctx context.Context, w http.ResponseWriter, msg string, err error) {

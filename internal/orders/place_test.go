@@ -2,7 +2,6 @@ package orders_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"testing"
@@ -30,12 +29,7 @@ func TestPlace_StoresPendingOrderAndPublishesCreated(t *testing.T) {
 	require.NoError(t, e.pool.QueryRow(ctx, `SELECT status FROM orders WHERE id = $1`, id).Scan(&status))
 	require.Equal(t, "PENDING", status)
 
-	s, err := e.js.Stream(ctx, string(events.StreamOrders))
-	require.NoError(t, err)
-	raw, err := s.GetLastMsgForSubject(ctx, string(events.OrderCreated))
-	require.NoError(t, err)
-	var env events.Envelope
-	require.NoError(t, json.Unmarshal(raw.Data, &env))
+	env := e.last(t, events.OrderCreated)
 	require.Equal(t, id, env.OrderID)
 	var p events.OrderCreatedPayload
 	require.NoError(t, env.Decode(&p))

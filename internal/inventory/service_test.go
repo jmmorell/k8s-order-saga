@@ -3,8 +3,6 @@ package inventory_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"log/slog"
 	"math"
 	"os"
@@ -22,7 +20,7 @@ import (
 	"github.com/jmmorell/k8s-order-saga/internal/inventory"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/logx"
-	"github.com/jmmorell/k8s-order-saga/internal/platform/pgutil"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/sagatest"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/telemetry/telemetrytest"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/testinfra"
 )
@@ -35,35 +33,18 @@ type env struct {
 
 func setup(t *testing.T) env {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("integration test")
-	}
-	ctx := context.Background()
-	pool, err := pgutil.Connect(ctx, testinfra.Postgres(t, "inventory")["inventory"])
-	require.NoError(t, err)
-	t.Cleanup(pool.Close)
-	require.NoError(t, pgutil.Migrate(ctx, pool, inventory.Migrations()))
-
-	nc, js, err := events.Connect(context.Background(), testinfra.NATS(t), "test")
-	require.NoError(t, err)
-	t.Cleanup(nc.Close)
-	require.NoError(t, events.EnsureStreams(ctx, js))
-
+	pool, js := sagatest.Start(t, "inventory", inventory.Migrations())
 	return env{pool: pool, js: js, svc: inventory.NewService(pool, js, slog.New(slog.DiscardHandler))}
 }
 
 func orderCreated(t *testing.T, orderID uuid.UUID, items ...events.Item) events.Envelope {
 	t.Helper()
-	e, err := events.New(events.OrderCreated, orderID, events.OrderCreatedPayload{CustomerEmail: "a@b.c", Items: items})
-	require.NoError(t, err)
-	return e
+	return sagatest.Event(t, events.OrderCreated, orderID, events.OrderCreatedPayload{CustomerEmail: "a@b.c", Items: items})
 }
 
 func paymentFailed(t *testing.T, orderID uuid.UUID) events.Envelope {
 	t.Helper()
-	e, err := events.New(events.PaymentFailed, orderID, events.PaymentFailedPayload{Reason: events.ReasonDeclined})
-	require.NoError(t, err)
-	return e
+	return sagatest.Event(t, events.PaymentFailed, orderID, events.PaymentFailedPayload{Reason: events.ReasonDeclined})
 }
 
 func (e env) stock(t *testing.T, sku string) int {
@@ -94,21 +75,7 @@ func (e env) reservationCount(t *testing.T) int {
 // published returns the number of messages in INVENTORY and the last envelope on subject.
 func (e env) published(t *testing.T, subject events.Subject) (total uint64, last events.Envelope) {
 	t.Helper()
-	ctx := context.Background()
-	s, err := e.js.Stream(ctx, "INVENTORY")
-	require.NoError(t, err)
-	info, err := s.Info(ctx)
-	require.NoError(t, err)
-	if info.State.Msgs == 0 {
-		return 0, events.Envelope{}
-	}
-	raw, err := s.GetLastMsgForSubject(ctx, string(subject))
-	if errors.Is(err, jetstream.ErrMsgNotFound) {
-		return info.State.Msgs, events.Envelope{}
-	}
-	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(raw.Data, &last))
-	return info.State.Msgs, last
+	return sagatest.Published(t, e.js, events.StreamInventory, subject)
 }
 
 func TestOrderCreated_ReservesAndPublishesAmount(t *testing.T) {
@@ -323,32 +290,6 @@ func TestRun_StopsWhenContextEnds(t *testing.T) {
 	}
 }
 
-// logLines parses the JSON lines written by a logx logger.
-func logLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
-	t.Helper()
-	var out []map[string]any
-	for _, l := range bytes.Split(bytes.TrimSpace(buf.Bytes()), []byte("\n")) {
-		if len(l) == 0 {
-			continue
-		}
-		var m map[string]any
-		require.NoError(t, json.Unmarshal(l, &m))
-		out = append(out, m)
-	}
-	return out
-}
-
-// linesWith returns the lines with the given msg.
-func linesWith(lines []map[string]any, msg string) []map[string]any {
-	var out []map[string]any
-	for _, l := range lines {
-		if l["msg"] == msg {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
 func TestLogs_TransitionsAtInfoRedeliveryAtDebug(t *testing.T) {
 	e := setup(t)
 	var buf bytes.Buffer
@@ -358,36 +299,34 @@ func TestLogs_TransitionsAtInfoRedeliveryAtDebug(t *testing.T) {
 	in := orderCreated(t, oid, events.Item{SKU: "SKU-001", Qty: 2})
 
 	require.NoError(t, svc.HandleOrderCreated(ctx, in))
-	reserved := linesWith(logLines(t, &buf), "stock reserved")
+	reserved := sagatest.LogLines(t, &buf, "stock reserved")
 	require.Len(t, reserved, 1)
 	require.Equal(t, "INFO", reserved[0]["level"])
 	require.Equal(t, oid.String(), reserved[0]["order_id"])
 	require.EqualValues(t, 1000, reserved[0]["amount_cents"])
 
 	require.NoError(t, svc.HandleOrderCreated(ctx, in))
-	all := logLines(t, &buf)
-	require.Len(t, linesWith(all, "stock reserved"), 1)
-	re := linesWith(all, "re-published stored outcome")
+	require.Len(t, sagatest.LogLines(t, &buf, "stock reserved"), 1)
+	re := sagatest.LogLines(t, &buf, "re-published stored outcome")
 	require.Len(t, re, 1)
 	require.Equal(t, "DEBUG", re[0]["level"])
 	require.Equal(t, oid.String(), re[0]["order_id"])
 	require.Equal(t, string(events.InventoryReserved), re[0]["subject"])
 
 	require.NoError(t, svc.HandlePaymentFailed(ctx, paymentFailed(t, oid)))
-	released := linesWith(logLines(t, &buf), "stock released")
+	released := sagatest.LogLines(t, &buf, "stock released")
 	require.Len(t, released, 1)
 	require.Equal(t, "INFO", released[0]["level"])
 	require.Equal(t, oid.String(), released[0]["order_id"])
 
 	require.NoError(t, svc.HandlePaymentFailed(ctx, paymentFailed(t, oid)))
-	all = logLines(t, &buf)
-	require.Len(t, linesWith(all, "stock released"), 1)
-	require.Len(t, linesWith(all, "re-published stored outcome"), 2)
+	require.Len(t, sagatest.LogLines(t, &buf, "stock released"), 1)
+	require.Len(t, sagatest.LogLines(t, &buf, "re-published stored outcome"), 2)
 
 	rej := uuid.New()
 	bad := orderCreated(t, rej, events.Item{SKU: "NOPE", Qty: 1})
 	require.NoError(t, svc.HandleOrderCreated(ctx, bad))
-	rejected := linesWith(logLines(t, &buf), "stock rejected")
+	rejected := sagatest.LogLines(t, &buf, "stock rejected")
 	require.Len(t, rejected, 1)
 	require.Equal(t, "INFO", rejected[0]["level"])
 	require.Equal(t, rej.String(), rejected[0]["order_id"])
@@ -408,13 +347,13 @@ func TestLogs_TransitionsAtInfoEvenWhenPublishFails(t *testing.T) {
 	created := orderCreated(t, oid, events.Item{SKU: "SKU-001", Qty: 1})
 	for range 2 { // the second call is the redelivery: it does not log the transition again
 		require.Error(t, broken.HandleOrderCreated(ctx, created), "publish must fail")
-		require.Len(t, linesWith(logLines(t, &buf), "stock reserved"), 1)
+		require.Len(t, sagatest.LogLines(t, &buf, "stock reserved"), 1)
 	}
 	for range 2 {
 		require.Error(t, broken.HandlePaymentFailed(ctx, paymentFailed(t, oid)), "publish must fail")
-		require.Len(t, linesWith(logLines(t, &buf), "stock released"), 1)
+		require.Len(t, sagatest.LogLines(t, &buf, "stock released"), 1)
 	}
-	require.Empty(t, linesWith(logLines(t, &buf), "re-published stored outcome"), "nothing was published")
+	require.Empty(t, sagatest.LogLines(t, &buf, "re-published stored outcome"), "nothing was published")
 }
 
 var reader *sdkmetric.ManualReader

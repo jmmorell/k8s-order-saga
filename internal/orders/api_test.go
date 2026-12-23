@@ -17,7 +17,7 @@ import (
 
 	"github.com/jmmorell/k8s-order-saga/internal/orders"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
-	"github.com/jmmorell/k8s-order-saga/internal/platform/pgutil"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/sagatest"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/testinfra"
 )
 
@@ -29,19 +29,7 @@ type env struct {
 
 func setup(t *testing.T) env {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("integration test")
-	}
-	ctx := context.Background()
-	pool, err := pgutil.Connect(ctx, testinfra.Postgres(t, "orders")["orders"])
-	require.NoError(t, err)
-	t.Cleanup(pool.Close)
-	require.NoError(t, pgutil.Migrate(ctx, pool, orders.Migrations()))
-
-	nc, js, err := events.Connect(context.Background(), testinfra.NATS(t), "test")
-	require.NoError(t, err)
-	t.Cleanup(nc.Close)
-	require.NoError(t, events.EnsureStreams(ctx, js))
+	pool, js := sagatest.Start(t, "orders", orders.Migrations())
 	return env{pool: pool, js: js, svc: orders.NewService(pool, js, slog.New(slog.DiscardHandler))}
 }
 
@@ -137,12 +125,7 @@ func TestCreate_Valid202AndEventPublished(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &out))
 	require.Equal(t, "PENDING", out.Status)
 
-	s, err := e.js.Stream(context.Background(), "ORDERS")
-	require.NoError(t, err)
-	raw, err := s.GetLastMsgForSubject(context.Background(), string(events.OrderCreated))
-	require.NoError(t, err)
-	var env events.Envelope
-	require.NoError(t, json.Unmarshal(raw.Data, &env))
+	env := e.last(t, events.OrderCreated)
 	require.Equal(t, out.ID, env.OrderID)
 	var p events.OrderCreatedPayload
 	require.NoError(t, env.Decode(&p))

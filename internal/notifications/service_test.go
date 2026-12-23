@@ -17,6 +17,7 @@ import (
 
 	"github.com/jmmorell/k8s-order-saga/internal/notifications"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/sagatest"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/testinfra"
 )
 
@@ -45,9 +46,8 @@ func newService(s notifications.Sender) *notifications.Service {
 func TestHandle_ConfirmedSendsEmail(t *testing.T) {
 	f := &fakeSender{}
 	id := uuid.New()
-	e, err := events.New(events.OrderConfirmed, id,
+	e := sagatest.Event(t, events.OrderConfirmed, id,
 		events.OrderConfirmedPayload{CustomerEmail: "a@b.c", AmountCents: 1250})
-	require.NoError(t, err)
 
 	require.NoError(t, newService(f).Handle(context.Background(), e))
 
@@ -60,9 +60,8 @@ func TestHandle_ConfirmedSendsEmail(t *testing.T) {
 func TestHandle_CancelledIncludesReason(t *testing.T) {
 	f := &fakeSender{}
 	id := uuid.New()
-	e, err := events.New(events.OrderCancelled, id,
+	e := sagatest.Event(t, events.OrderCancelled, id,
 		events.OrderCancelledPayload{CustomerEmail: "a@b.c", Reason: events.ReasonOutOfStock})
-	require.NoError(t, err)
 
 	require.NoError(t, newService(f).Handle(context.Background(), e))
 
@@ -72,11 +71,10 @@ func TestHandle_CancelledIncludesReason(t *testing.T) {
 
 func TestHandle_SenderErrorIsRetryable(t *testing.T) {
 	f := &fakeSender{fail: errors.New("smtp down")}
-	e, err := events.New(events.OrderConfirmed, uuid.New(),
+	e := sagatest.Event(t, events.OrderConfirmed, uuid.New(),
 		events.OrderConfirmedPayload{CustomerEmail: "a@b.c"})
-	require.NoError(t, err)
 
-	err = newService(f).Handle(context.Background(), e)
+	err := newService(f).Handle(context.Background(), e)
 
 	require.Error(t, err)
 	require.NotErrorIs(t, err, events.ErrPermanent)
@@ -141,8 +139,7 @@ func TestRun_EmailsConfirmedOrder(t *testing.T) {
 	// Run creates the streams; wait for them before publishing.
 	require.Eventually(t, func() bool { return events.EnsureStreams(ctx, js) == nil }, 10*time.Second, 100*time.Millisecond)
 	id := uuid.New()
-	e, err := events.New(events.OrderConfirmed, id, events.OrderConfirmedPayload{CustomerEmail: "x@y.z", AmountCents: 500})
-	require.NoError(t, err)
+	e := sagatest.Event(t, events.OrderConfirmed, id, events.OrderConfirmedPayload{CustomerEmail: "x@y.z", AmountCents: 500})
 	require.NoError(t, events.Publish(ctx, js, e))
 
 	require.Eventually(t, func() bool {

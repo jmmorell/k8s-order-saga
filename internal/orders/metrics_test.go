@@ -12,6 +12,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/jmmorell/k8s-order-saga/internal/platform/events"
+	"github.com/jmmorell/k8s-order-saga/internal/platform/sagatest"
 	"github.com/jmmorell/k8s-order-saga/internal/platform/telemetry/telemetrytest"
 )
 
@@ -42,7 +43,7 @@ func TestHandleResult_RedeliveryCountsOnce(t *testing.T) {
 	before := completed(t, "confirmed", "")
 	durations := telemetrytest.HistogramCount(t, reader, "saga.order.duration")
 
-	env := mustEnv(t, events.PaymentSucceeded, id, events.PaymentSucceededPayload{PaymentID: uuid.New(), AmountCents: 2000})
+	env := sagatest.Event(t, events.PaymentSucceeded, id, events.PaymentSucceededPayload{PaymentID: uuid.New(), AmountCents: 2000})
 	require.NoError(t, e.svc.HandleResult(context.Background(), env))
 	require.NoError(t, e.svc.HandleResult(context.Background(), env))
 
@@ -53,9 +54,9 @@ func TestHandleResult_RedeliveryCountsOnce(t *testing.T) {
 func TestHandleResult_CancelReasons(t *testing.T) {
 	e := setup(t)
 	cases := map[events.Reason]events.Envelope{
-		events.ReasonOutOfStock:    mustEnv(t, events.InventoryRejected, uuid.Nil, events.InventoryRejectedPayload{Reason: events.ReasonOutOfStock}),
-		events.ReasonUnknownSKU:    mustEnv(t, events.InventoryRejected, uuid.Nil, events.InventoryRejectedPayload{Reason: events.ReasonUnknownSKU}),
-		events.ReasonPaymentFailed: mustEnv(t, events.PaymentFailed, uuid.Nil, events.PaymentFailedPayload{Reason: events.ReasonDeclined}),
+		events.ReasonOutOfStock:    sagatest.Event(t, events.InventoryRejected, uuid.Nil, events.InventoryRejectedPayload{Reason: events.ReasonOutOfStock}),
+		events.ReasonUnknownSKU:    sagatest.Event(t, events.InventoryRejected, uuid.Nil, events.InventoryRejectedPayload{Reason: events.ReasonUnknownSKU}),
+		events.ReasonPaymentFailed: sagatest.Event(t, events.PaymentFailed, uuid.Nil, events.PaymentFailedPayload{Reason: events.ReasonDeclined}),
 	}
 	for reason, env := range cases {
 		before := completed(t, "cancelled", string(reason))
